@@ -1,0 +1,982 @@
+/* ===== Control de Riego — Finca Agrícola ===== */
+(() => {
+  "use strict";
+
+  /* ---------- Almacenamiento ---------- */
+  const LS_LECTURAS = "riego.lecturas.v2";
+  const LS_EXPLOT = "riego.explotaciones.v2";
+  const LS_ACTIVA = "riego.explotacionActiva";
+  const LS_UMBRALES = "riego.umbrales";
+
+  const defaultUmbrales = { phMin: 5.5, phMax: 7.0, ceMax: 1500 };
+
+  /* Explotaciones reales */
+  const defaultExplotaciones = [
+    {
+      id: "cañada", nombre: "CAÑADA DEL RUIDO", cultivo: "FRESAS",
+      parcelas: [
+        { id: "c1", nombre: "PARC. 1", area: 7500, variedades: [{ nombre: "FELICITY", plantas: 57600 }, { nombre: "ENCORE", plantas: 14400 }] },
+        { id: "c2", nombre: "PARC. 2", area: 6800, variedades: [{ nombre: "RED SAYRA", plantas: 59000 }] },
+        { id: "c3", nombre: "PARC. 3", area: 5800, variedades: [{ nombre: "MARISMA", plantas: 50000 }] },
+        { id: "c4", nombre: "PARC. 4", area: 4900, variedades: [{ nombre: "MARISMA", plantas: 42000 }] },
+        { id: "c5", nombre: "PARC. 5", area: 6000, variedades: [{ nombre: "CLEOPATRA", plantas: 52000 }] },
+        { id: "c6", nombre: "PARC. 6", area: 5800, variedades: [{ nombre: "CLEOPATRA", plantas: 50000 }] },
+      ],
+    },
+    {
+      id: "manzote", nombre: "MANZOTE", cultivo: "ARÁNDANOS",
+      parcelas: [
+        { id: "m1", nombre: "PARC. 1", area: 1900, variedades: [{ nombre: "CUPLA", plantas: 1000 }] },
+        { id: "m2", nombre: "PARC. 2", area: 1800, variedades: [{ nombre: "SNOW", plantas: 650 }] },
+        { id: "m3", nombre: "PARC. 3", area: 650, variedades: [{ nombre: "SNOW", plantas: 250 }] },
+        { id: "m4", nombre: "PARC. 4", area: 3750, variedades: [{ nombre: "SNOW", plantas: 1360 }] },
+        { id: "m5", nombre: "PARC. 5", area: 4800, variedades: [{ nombre: "SNOW", plantas: 1745 }] },
+        { id: "m6", nombre: "PARC. 6", area: 3400, variedades: [{ nombre: "SNOW", plantas: 1240 }] },
+      ],
+    },
+    {
+      id: "santilla", nombre: "SANTILLA", cultivo: "ARÁNDANOS",
+      parcelas: [
+        { id: "s1", nombre: "PARC. 1", area: 2800, variedades: [{ nombre: "LEGACY", plantas: 850 }] },
+        { id: "s2", nombre: "PARC. 2", area: 4800, variedades: [{ nombre: "LEGACY", plantas: 2000 }] },
+      ],
+    },
+    {
+      id: "sabariego", nombre: "SABARIEGO", cultivo: "ARÁNDANOS",
+      parcelas: [
+        { id: "b1", nombre: "PARC. 1", area: 5300, variedades: [{ nombre: "CUPLA", plantas: 2200 }] },
+        { id: "b2", nombre: "PARC. 2", area: 5000, variedades: [{ nombre: "CUPLA", plantas: 2000 }] },
+      ],
+    },
+  ];
+
+  const load = (key, fallback) => {
+    try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+    catch { return fallback; }
+  };
+  const save = (key, val) => localStorage.setItem(key, JSON.stringify(val));
+
+  let lecturas = load(LS_LECTURAS, []);
+  let explotaciones = load(LS_EXPLOT, null) || defaultExplotaciones;
+  let activaId = localStorage.getItem(LS_ACTIVA) || explotaciones[0].id;
+  let umbrales = { ...defaultUmbrales, ...load(LS_UMBRALES, {}) };
+
+  /* ---------- Migración desde versión anterior ---------- */
+  function migrarViejo() {
+    if (localStorage.getItem("riego.lecturas.v1") && !localStorage.getItem(LS_LECTURAS)) {
+      const viejas = load("riego.lecturas.v1", []);
+      const mapa = { 1: "c1", 2: "c2", 3: "c3", 4: "c4", 5: "c5", 6: "c6" };
+      lecturas = viejas.map((l) => ({
+        ...l, id: uid(),
+        explotacion: "cañada",
+        parcela: mapa[l.parcela] ?? ("c" + l.parcela),
+      }));
+      save(LS_LECTURAS, lecturas);
+    }
+    /* Normalizar lecturas sin explotación (datos antiguos) */
+    let cambió = false;
+    lecturas.forEach((l) => {
+      if (!l.explotacion) { l.explotacion = "cañada"; cambió = true; }
+    });
+    if (cambió) save(LS_LECTURAS, lecturas);
+  }
+
+  /* ---------- Datos de ejemplo (solo primera vez) ---------- */
+  function seedDemo() {
+    if (localStorage.getItem(LS_LECTURAS) !== null) return;
+    const hoy = new Date();
+    for (let d = 59; d >= 0; d--) {
+      const f = new Date(hoy); f.setDate(hoy.getDate() - d);
+      const fecha = toISO(f);
+      if (f.getDay() === 0) continue;
+      explotaciones.forEach((exp) => {
+        exp.parcelas.forEach((p) => {
+          if (Math.random() < 0.25) return;
+          const v = p.variedades[0]?.nombre ?? "";
+          lecturas.push({
+            id: uid(), fecha, explotacion: exp.id, parcela: p.id,
+            zona: Math.random() < 0.5 ? "A" : "B",
+            variedad: v,
+            ph: +(5.4 + Math.random() * 1.4).toFixed(1),
+            ce: Math.round(1050 + Math.random() * 450),
+            volumen: Math.round(700 + Math.random() * 350),
+            temp: +(14 + Math.random() * 14).toFixed(1),
+          });
+        });
+      });
+    }
+    save(LS_LECTURAS, lecturas);
+  }
+
+  /* ---------- Normalizar variedades de lecturas guardadas ----------
+     Corrige nombres antiguos/erróneos (p. ej. "Red Sayka" → "RED SAYRA")
+     usando la variedad configurada en la parcela. */
+  function normalizarVariedades() {
+    let cambió = false;
+    lecturas.forEach((l) => {
+      const p = getParcela(l.explotacion, l.parcela);
+      if (!p || !p.variedades?.length) return;
+      const lista = p.variedades.map((v) => v.nombre);
+      const actual = (l.variedad ?? "").trim();
+      const coincide = lista.find((v) => v.toUpperCase() === actual.toUpperCase());
+      if (coincide) {
+        if (actual !== coincide) { l.variedad = coincide; cambió = true; }
+      } else {
+        // Nombre desconocido: si la parcela tiene una sola variedad, se corrige
+        if (lista.length === 1) { l.variedad = lista[0]; cambió = true; }
+        // Con varias variedades se respeta lo que haya escrito el usuario
+      }
+    });
+    if (cambió) save(LS_LECTURAS, lecturas);
+    return cambió;
+  }
+
+  /* ---------- Utilidades ---------- */
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const toISO = (d) => {
+    const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+    return z.toISOString().slice(0, 10);
+  };
+  const hoyISO = () => toISO(new Date());
+  const fmtFecha = (iso) => { const [y, m, d] = iso.split("-"); return `${d}/${m}/${y}`; };
+  const fmtNum = (n) => (n ?? 0).toLocaleString("es-ES");
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+  const explotacionActiva = () =>
+    explotaciones.find((e) => e.id === activaId) || explotaciones[0];
+  const parcelasActivas = () => explotacionActiva()?.parcelas ?? [];
+  const getParcela = (expId, parId) =>
+    explotaciones.find((e) => e.id === expId)?.parcelas.find((p) => p.id === parId);
+
+  /* ---------- Estado ---------- */
+  let fechaActiva = hoyISO();
+  let editandoId = null;
+
+  /* =========================================================
+     NAVEGACIÓN
+  ========================================================= */
+  $$(".nav-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $$(".nav-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      $$(".view").forEach((v) => v.classList.remove("active"));
+      $("#view-" + btn.dataset.view).classList.add("active");
+      if (btn.dataset.view === "dashboard") renderDashboard();
+      if (btn.dataset.view === "registro") renderGrid();
+      if (btn.dataset.view === "nueva") renderUltimas();
+      if (btn.dataset.view === "config") renderConfig();
+    });
+  });
+
+  /* =========================================================
+     TOPBAR — selector de explotación
+  ========================================================= */
+  function renderTopbar() {
+    const exp = explotacionActiva();
+    $("#tb-nombre").textContent = exp?.nombre ?? "—";
+    $("#tb-cultivo").textContent = exp?.cultivo ?? "";
+    const sel = $("#select-explotacion");
+    sel.innerHTML = explotaciones
+      .map((e) => `<option value="${e.id}"${e.id === activaId ? " selected" : ""}>${e.nombre}</option>`)
+      .join("");
+  }
+
+  $("#select-explotacion").addEventListener("change", (e) => {
+    activaId = e.target.value;
+    localStorage.setItem(LS_ACTIVA, activaId);
+    refrescarTodo();
+  });
+
+  function refrescarTodo() {
+    renderTopbar();
+    fillParcelaSelects();
+    renderGrid();
+    renderUltimas();
+    if ($("#view-dashboard").classList.contains("active")) renderDashboard();
+    if ($("#view-config").classList.contains("active")) renderConfig();
+  }
+
+  /* =========================================================
+     VISTA 1 — REGISTRO DIARIO (rejilla plantilla)
+  ========================================================= */
+  const ROWS = [
+    { key: "zona", label: "Zona" },
+    { key: "variedad", label: "Variedad" },
+    { key: "volumen", label: "Volumen (m³)" },
+    { key: "ce", label: "C.E. (µS/cm)" },
+    { key: "ph", label: "pH" },
+    { key: "temp", label: "Temp. (°C)" },
+  ];
+
+  /* ---------- Alertas ---------- */
+  /* Alerta de un parámetro concreto (para marcar celdas y listas) */
+  function alertaParam(lect, key) {
+    if (key === "ph" && lect.ph != null && (lect.ph < umbrales.phMin || lect.ph > umbrales.phMax)) return true;
+    if (key === "ce" && lect.ce != null && lect.ce > umbrales.ceMax) return true;
+    return false;
+  }
+
+  function lecturaDe(fecha, parcelaId) {
+    return lecturas.find(
+      (l) => l.fecha === fecha && l.parcela === parcelaId && l.explotacion === activaId
+    );
+  }
+
+  function renderGrid() {
+    $("#fecha-input").value = fechaActiva;
+    const parcelas = parcelasActivas();
+
+    const head = $("#grid-head");
+    head.innerHTML =
+      `<th class="row-label">${fmtFecha(fechaActiva)}</th>` +
+      parcelas.map((p) => {
+        const vars = p.variedades.map((v) => v.nombre).join(" / ");
+        return `<th>${p.nombre}<span class="th-sub">${fmtNum(p.area)} m² · ${vars}</span></th>`;
+      }).join("");
+
+    const body = $("#grid-body");
+    body.innerHTML = "";
+    ROWS.forEach((row) => {
+      const tr = document.createElement("tr");
+      const th = document.createElement("th");
+      th.className = "row-label";
+      th.textContent = row.label;
+      tr.appendChild(th);
+
+      parcelas.forEach((p) => {
+        const td = document.createElement("td");
+        const lect = lecturaDe(fechaActiva, p.id);
+        const val = lect ? lect[row.key] : null;
+        td.className = "cell" + (val === null || val === undefined || val === "" ? " empty" : "");
+        td.textContent = val ?? "";
+        if (lect && val !== null && val !== undefined && val !== "") {
+          if (alertaParam(lect, row.key)) {
+            td.classList.add(row.key === "ph" ? "alert-ph" : "alert-ce");
+          }
+        }
+        td.addEventListener("click", () => openModal(fechaActiva, p.id));
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+  }
+
+  $("#fecha-prev").addEventListener("click", () => shiftFecha(-1));
+  $("#fecha-next").addEventListener("click", () => shiftFecha(1));
+  $("#fecha-input").addEventListener("change", (e) => {
+    if (e.target.value) { fechaActiva = e.target.value; renderGrid(); }
+  });
+  function shiftFecha(delta) {
+    const d = new Date(fechaActiva + "T12:00:00");
+    d.setDate(d.getDate() + delta);
+    fechaActiva = toISO(d);
+    renderGrid();
+  }
+
+  /* =========================================================
+     MODAL — editar celda
+  ========================================================= */
+  const modal = $("#modal");
+  const formModal = $("#form-modal");
+
+  function openModal(fecha, parcelaId) {
+    const p = getParcela(activaId, parcelaId);
+    const lect = lecturaDe(fecha, parcelaId);
+    editandoId = lect ? lect.id : null;
+
+    $("#modal-title").innerHTML =
+      `<i class="fa-solid fa-pen"></i> ${p.nombre} · ${fmtFecha(fecha)}`;
+
+    formModal.reset();
+    formModal.fecha.value = fecha;
+    formModal.parcela.value = parcelaId;
+    formModal.zona.value = lect?.zona ?? "A";
+    formModal.variedad.value = lect?.variedad ?? p.variedades[0]?.nombre ?? "";
+    formModal.ph.value = lect?.ph ?? "";
+    formModal.ce.value = lect?.ce ?? "";
+    formModal.volumen.value = lect?.volumen ?? "";
+    formModal.temp.value = lect?.temp ?? "";
+    $("#btn-delete-cell").classList.toggle("hidden", !lect);
+
+    modal.classList.remove("hidden");
+  }
+
+  function closeModal() { modal.classList.add("hidden"); editandoId = null; }
+
+  $("#btn-close-modal").addEventListener("click", closeModal);
+  modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+
+  formModal.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const data = readForm(formModal);
+    data.explotacion = activaId;
+    if (editandoId) {
+      const lect = lecturas.find((l) => l.id === editandoId);
+      Object.assign(lect, data);
+    } else {
+      lecturas.push({ id: uid(), ...data });
+    }
+    save(LS_LECTURAS, lecturas);
+    closeModal();
+    renderGrid();
+    flash("Lectura guardada");
+  });
+
+  $("#btn-delete-cell").addEventListener("click", () => {
+    if (!editandoId) return;
+    lecturas = lecturas.filter((l) => l.id !== editandoId);
+    save(LS_LECTURAS, lecturas);
+    closeModal();
+    renderGrid();
+    flash("Lectura eliminada");
+  });
+
+  function readForm(form) {
+    return {
+      fecha: form.fecha.value,
+      parcela: form.parcela.value,
+      zona: form.zona.value,
+      variedad: form.variedad.value,
+      ph: form.ph.value === "" ? null : +form.ph.value,
+      ce: form.ce.value === "" ? null : +form.ce.value,
+      volumen: form.volumen.value === "" ? null : +form.volumen.value,
+      temp: form.temp.value === "" ? null : +form.temp.value,
+    };
+  }
+
+  /* =========================================================
+     VISTA 2 — NUEVA LECTURA
+  ========================================================= */
+  const formLectura = $("#form-lectura");
+
+  function fillParcelaSelects() {
+    const opts = parcelasActivas()
+      .map((p) => `<option value="${p.id}">${p.nombre}</option>`)
+      .join("");
+    $("#select-parcela").innerHTML = opts;
+    $("#filter-parcela").innerHTML =
+      `<option value="all">Todas las parcelas</option>` + opts;
+    fillVariedadSelect();
+  }
+
+  function fillVariedadSelect() {
+    const p = getParcela(activaId, $("#select-parcela").value) || parcelasActivas()[0];
+    $("#select-variedad").innerHTML = (p?.variedades ?? [])
+      .map((v) => `<option value="${v.nombre}">${v.nombre} (${fmtNum(v.plantas)})</option>`)
+      .join("");
+  }
+
+  $("#select-parcela").addEventListener("change", fillVariedadSelect);
+
+  formLectura.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const data = readForm(formLectura);
+    data.explotacion = activaId;
+    if (editandoId) {
+      const lect = lecturas.find((l) => l.id === editandoId);
+      Object.assign(lect, data);
+      editandoId = null;
+      $("#btn-cancel-edit").classList.add("hidden");
+    } else {
+      const existente = lecturas.find(
+        (l) => l.fecha === data.fecha && l.parcela === data.parcela && l.explotacion === activaId
+      );
+      if (existente) Object.assign(existente, data);
+      else lecturas.push({ id: uid(), ...data });
+    }
+    save(LS_LECTURAS, lecturas);
+    formLectura.reset();
+    formLectura.fecha.value = hoyISO();
+    fillParcelaSelects();
+    flash("Lectura guardada ✓");
+    renderUltimas();
+  });
+
+  $("#btn-cancel-edit").addEventListener("click", () => {
+    editandoId = null;
+    formLectura.reset();
+    formLectura.fecha.value = hoyISO();
+    fillParcelaSelects();
+    $("#btn-cancel-edit").classList.add("hidden");
+  });
+
+  function renderUltimas() {
+    const tbody = $("#tabla-ultimas tbody");
+    const recientes = [...lecturas]
+      .filter((l) => l.explotacion === activaId)
+      .sort((a, b) => b.fecha.localeCompare(a.fecha))
+      .slice(0, 12);
+
+    tbody.innerHTML = recientes.length
+      ? ""
+      : `<tr><td colspan="9" style="color:var(--muted)">Sin lecturas todavía</td></tr>`;
+
+    recientes.forEach((l) => {
+      const p = getParcela(activaId, l.parcela);
+      const alPh = alertaParam(l, "ph");
+      const alCe = alertaParam(l, "ce");
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${fmtFecha(l.fecha)}</td>
+        <td><span class="tag">${p?.nombre ?? "—"}</span></td>
+        <td>${l.zona}</td>
+        <td>${l.variedad || "—"}</td>
+        <td><strong${alPh ? ' style="color:var(--red)"' : ""}>${l.ph ?? "—"}${alPh ? ' <i class="fa-solid fa-circle-exclamation"></i>' : ""}</strong></td>
+        <td${alCe ? ' style="color:#b45309;font-weight:700"' : ""}>${l.ce ?? "—"}${alCe ? ' <i class="fa-solid fa-circle-exclamation"></i>' : ""}</td>
+        <td>${l.volumen ?? "—"}</td>
+        <td>${l.temp ?? "—"}</td>
+        <td><button class="icon-btn" title="Editar"><i class="fa-solid fa-pen"></i></button></td>`;
+      tr.querySelector("button").addEventListener("click", () => startEdit(l));
+      tbody.appendChild(tr);
+    });
+  }
+
+  function startEdit(l) {
+    editandoId = l.id;
+    formLectura.fecha.value = l.fecha;
+    fillParcelaSelects();
+    formLectura.parcela.value = l.parcela;
+    fillVariedadSelect();
+    formLectura.variedad.value = l.variedad ?? "";
+    formLectura.zona.value = l.zona;
+    formLectura.ph.value = l.ph ?? "";
+    formLectura.ce.value = l.ce ?? "";
+    formLectura.volumen.value = l.volumen ?? "";
+    formLectura.temp.value = l.temp ?? "";
+    $("#btn-cancel-edit").classList.remove("hidden");
+    $("#view-nueva").scrollIntoView({ behavior: "smooth" });
+  }
+
+  function flash(msg) {
+    const el = $("#form-msg");
+    el.textContent = msg;
+    setTimeout(() => { el.textContent = ""; }, 2500);
+  }
+
+  /* =========================================================
+     VISTA 3 — DASHBOARD
+  ========================================================= */
+  let rangoActivo = "dia";
+  const charts = {};
+
+  $$("#seg-rango button").forEach((b) => {
+    b.addEventListener("click", () => {
+      $$("#seg-rango button").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      rangoActivo = b.dataset.rango;
+      renderDashboard();
+    });
+  });
+  $("#filter-parcela").addEventListener("change", renderDashboard);
+
+  function rangoFechas() {
+    const hoy = new Date();
+    hoy.setHours(23, 59, 59, 999);
+    let desde;
+    switch (rangoActivo) {
+      case "dia": {
+        desde = new Date(hoy); desde.setHours(0, 0, 0, 0); break;
+      }
+      case "semana": {
+        desde = new Date(hoy);
+        desde.setDate(hoy.getDate() - 6); desde.setHours(0, 0, 0, 0); break;
+      }
+      case "mes": {
+        desde = new Date(hoy);
+        desde.setDate(hoy.getDate() - 29); desde.setHours(0, 0, 0, 0); break;
+      }
+      case "campana": {
+        const fechas = lecturas
+          .filter((l) => l.explotacion === activaId)
+          .map((l) => l.fecha).sort();
+        desde = fechas[0] ? new Date(fechas[0] + "T00:00:00") : new Date(hoy.getFullYear(), 0, 1);
+        break;
+      }
+    }
+    return { desde, hasta: hoy };
+  }
+
+  function datosFiltrados() {
+    const { desde, hasta } = rangoFechas();
+    const parcelaSel = $("#filter-parcela").value;
+    return lecturas.filter((l) => {
+      if (l.explotacion !== activaId) return false;
+      const f = new Date(l.fecha + "T12:00:00");
+      if (f < desde || f > hasta) return false;
+      if (parcelaSel !== "all" && l.parcela !== parcelaSel) return false;
+      return true;
+    });
+  }
+
+  function agruparPorFecha(datos) {
+    const map = new Map();
+    datos.forEach((l) => {
+      if (!map.has(l.fecha)) map.set(l.fecha, []);
+      map.get(l.fecha).push(l);
+    });
+    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }
+
+  function renderDashboard() {
+    const datos = datosFiltrados();
+    const grupos = agruparPorFecha(datos);
+
+    const etiquetas = grupos.map(([f]) => fmtFecha(f));
+    const avg = (arr, key) => {
+      const v = arr.map((x) => x[key]).filter((x) => x !== null && x !== undefined);
+      return v.length ? +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2) : null;
+    };
+    const sum = (arr, key) => arr.reduce((a, x) => a + (x[key] ?? 0), 0);
+
+    renderKPIs(datos);
+    renderAlertas(datos);
+
+    makeChart("chart-ph", "line", etiquetas,
+      grupos.map(([, arr]) => avg(arr, "ph")),
+      { color: "#e8a33d", label: "pH", min: 4, max: 9 });
+
+    makeChart("chart-ce", "line", etiquetas,
+      grupos.map(([, arr]) => avg(arr, "ce")),
+      { color: "#7b5cd6", label: "C.E. (µS/cm)" });
+
+    makeChart("chart-vol", "bar", etiquetas,
+      grupos.map(([, arr]) => sum(arr, "volumen")),
+      { color: "#2f80c2", label: "Volumen (m³)" });
+  }
+
+  function renderKPIs(datos) {
+    const cont = $("#kpis");
+    if (!datos.length) {
+      cont.innerHTML = `<div class="kpi"><div class="value">—</div><div class="label">Sin datos en este rango</div></div>`;
+      return;
+    }
+    const avg = (key) => {
+      const v = datos.map((x) => x[key]).filter((x) => x != null);
+      return v.length ? +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2) : "—";
+    };
+    const totalVol = datos.reduce((a, x) => a + (x.volumen ?? 0), 0);
+    const ph = avg("ph");
+    const phOk = ph >= umbrales.phMin && ph <= umbrales.phMax;
+    const ceAvg = avg("ce");
+    const ceOk = typeof ceAvg !== "number" || ceAvg <= umbrales.ceMax;
+
+    cont.innerHTML = `
+      <div class="kpi">
+        <div class="kpi-icon" style="background:#fdf3e3;color:#f59e0b"><i class="fa-solid fa-vial"></i></div>
+        <div class="value">${ph}</div>
+        <div class="label">pH medio</div>
+        <div class="delta ${phOk ? "up" : "down"}"><i class="fa-solid fa-circle-${phOk ? "check" : "xmark"}"></i> ${phOk ? `En rango (${umbrales.phMin}–${umbrales.phMax})` : `Fuera de rango (${umbrales.phMin}–${umbrales.phMax})`}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-icon" style="background:#f0ebfb;color:#7c5cd6"><i class="fa-solid fa-bolt"></i></div>
+        <div class="value">${ceAvg}</div>
+        <div class="label">C.E. media (µS/cm)</div>
+        <div class="delta ${ceOk ? "up" : "down"}"><i class="fa-solid fa-circle-${ceOk ? "check" : "xmark"}"></i> ${ceOk ? `Bajo máximo (${fmtNum(umbrales.ceMax)})` : `Supera máximo (${fmtNum(umbrales.ceMax)})`}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-icon" style="background:#e7f1fa;color:#2f80c2"><i class="fa-solid fa-fill-drip"></i></div>
+        <div class="value">${fmtNum(totalVol)}</div>
+        <div class="label">Volumen total (m³)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-icon" style="background:var(--green-100);color:var(--green-600)"><i class="fa-solid fa-clipboard-list"></i></div>
+        <div class="value">${datos.length}</div>
+        <div class="label">Lecturas registradas</div>
+      </div>`;
+  }
+
+  function renderAlertas(datos) {
+    const panel = $("#alerts-panel");
+    const lista = $("#alerts-list");
+    const cnt = $("#alerts-count");
+    /* Una entrada por cada parámetro fuera de rango */
+    const entradas = [];
+    datos.forEach((l) => {
+      if (alertaParam(l, "ph")) entradas.push({ lect: l, tipo: "ph" });
+      if (alertaParam(l, "ce")) entradas.push({ lect: l, tipo: "ce" });
+    });
+
+    if (!entradas.length) {
+      cnt.textContent = "0";
+      cnt.className = "badge ok";
+      lista.innerHTML = `<li class="alerts-empty"><i class="fa-solid fa-circle-check" style="color:var(--green-500);margin-right:8px"></i> Sin alertas — todos los parámetros dentro de rango</li>`;
+      return;
+    }
+    cnt.textContent = entradas.length;
+    cnt.className = "badge";
+    lista.innerHTML = entradas
+      .sort((a, b) => b.lect.fecha.localeCompare(a.lect.fecha))
+      .slice(0, 30)
+      .map(({ lect: l, tipo }) => {
+        const p = getParcela(activaId, l.parcela);
+        const esPh = tipo === "ph";
+        return `
+        <li>
+          <span class="a-icon ${tipo}"><i class="fa-solid fa-${esPh ? "vial" : "bolt"}"></i></span>
+          <span class="a-main">${esPh ? "pH fuera de rango" : "C.E. elevada"}
+            <span class="a-sub"> · ${p?.nombre ?? ""} · ${l.variedad || ""} · ${fmtFecha(l.fecha)}</span>
+          </span>
+          <span class="a-val" style="color:${esPh ? "var(--red)" : "#b45309"}">${esPh ? l.ph : fmtNum(l.ce)}${esPh ? "" : " µS/cm"}</span>
+        </li>`;
+      }).join("");
+  }
+
+  function makeChart(id, tipo, labels, data, opt) {
+    if (charts[id]) charts[id].destroy();
+    const ctx = document.getElementById(id);
+    charts[id] = new Chart(ctx, {
+      type: tipo,
+      data: {
+        labels,
+        datasets: [{
+          label: opt.label,
+          data,
+          borderColor: opt.color,
+          backgroundColor: tipo === "bar" ? opt.color + "cc" : opt.color + "33",
+          borderWidth: 2,
+          fill: tipo !== "bar",
+          tension: 0.3,
+          pointRadius: labels.length > 40 ? 0 : 3,
+          borderRadius: tipo === "bar" ? 6 : 0,
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12, color: "#6b7a72" }, grid: { display: false } },
+          y: { min: opt.min, max: opt.max, ticks: { color: "#6b7a72" }, grid: { color: "#eef2ef" } },
+        },
+      },
+    });
+  }
+
+  /* =========================================================
+     VISTA 4 — CONFIGURACIÓN (explotaciones + parcelas)
+  ========================================================= */
+  function renderConfig() {
+    renderExplotaciones();
+    renderParcelas();
+    $("#umbral-ph-min").value = umbrales.phMin;
+    $("#umbral-ph-max").value = umbrales.phMax;
+    $("#umbral-ce-max").value = umbrales.ceMax;
+  }
+
+  /* Umbrales de alerta */
+  [["#umbral-ph-min", "phMin"], ["#umbral-ph-max", "phMax"], ["#umbral-ce-max", "ceMax"]]
+    .forEach(([sel, key]) => {
+      $(sel).addEventListener("change", (e) => {
+        const v = parseFloat(e.target.value);
+        if (isNaN(v)) return;
+        umbrales[key] = v;
+        save(LS_UMBRALES, umbrales);
+        e.target.style.borderColor = "var(--green-500)";
+        setTimeout(() => { e.target.style.borderColor = ""; }, 1200);
+      });
+    });
+
+  function renderExplotaciones() {
+    const tbody = $("#tabla-explotaciones tbody");
+    tbody.innerHTML = "";
+    explotaciones.forEach((exp) => {
+      const tr = document.createElement("tr");
+      const activa = exp.id === activaId;
+      tr.innerHTML = `
+        <td><input type="text" value="${exp.nombre.replace(/"/g, "&quot;")}" data-id="${exp.id}" data-field="nombre" style="width:100%;font-weight:${activa ? 700 : 400}"></td>
+        <td><input type="text" value="${(exp.cultivo ?? "").replace(/"/g, "&quot;")}" data-id="${exp.id}" data-field="cultivo" style="width:100%"></td>
+        <td>${exp.parcelas.length}</td>
+        <td>
+          ${activa ? '<span class="tag">Activa</span>' : `<button class="icon-btn" data-activar="${exp.id}" title="Activar"><i class="fa-solid fa-check"></i></button>`}
+          <button class="icon-btn" data-del-exp="${exp.id}" title="Eliminar"><i class="fa-solid fa-trash"></i></button>
+        </td>`;
+      tbody.appendChild(tr);
+    });
+
+    tbody.querySelectorAll("input").forEach((inp) => {
+      inp.addEventListener("change", () => {
+        const exp = explotaciones.find((x) => x.id === inp.dataset.id);
+        if (exp) { exp[inp.dataset.field] = inp.value.trim(); guardarExplotaciones(); }
+      });
+    });
+    tbody.querySelectorAll("[data-activar]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activaId = btn.dataset.activar;
+        localStorage.setItem(LS_ACTIVA, activaId);
+        refrescarTodo();
+      });
+    });
+    tbody.querySelectorAll("[data-del-exp]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.delExp;
+        if (explotaciones.length === 1) { alert("Debe haber al menos una explotación."); return; }
+        if (!confirm("¿Eliminar esta explotación y todas sus parcelas? (las lecturas se conservan)")) return;
+        explotaciones = explotaciones.filter((e) => e.id !== id);
+        if (activaId === id) activaId = explotaciones[0].id;
+        localStorage.setItem(LS_ACTIVA, activaId);
+        guardarExplotaciones();
+        refrescarTodo();
+      });
+    });
+  }
+
+  function renderParcelas() {
+    const exp = explotacionActiva();
+    $("#cfg-exp-nombre").textContent = exp?.nombre ?? "";
+    const tbody = $("#tabla-parcelas tbody");
+    tbody.innerHTML = "";
+
+    exp.parcelas.forEach((p) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><input type="text" value="${p.nombre.replace(/"/g, "&quot;")}" data-id="${p.id}" data-field="nombre" style="width:100%"></td>
+        <td><input type="number" min="0" value="${p.area ?? ""}" data-id="${p.id}" data-field="area" style="width:100%"></td>
+        <td><input type="text" value="${fmtVariedades(p)}" data-id="${p.id}" data-field="variedades" placeholder="FELICITY(57600), ENCORE(14400)" style="width:100%"></td>
+        <td><button class="icon-btn" data-del-par="${p.id}" title="Eliminar"><i class="fa-solid fa-trash"></i></button></td>`;
+      tbody.appendChild(tr);
+    });
+
+    tbody.querySelectorAll("input").forEach((inp) => {
+      inp.addEventListener("change", () => {
+        const p = exp.parcelas.find((x) => x.id === inp.dataset.id);
+        if (!p) return;
+        if (inp.dataset.field === "variedades") p.variedades = parseVariedades(inp.value);
+        else if (inp.dataset.field === "area") p.area = +inp.value || 0;
+        else p.nombre = inp.value.trim();
+        guardarExplotaciones();
+        $("#msg-parcela").textContent = "Guardado";
+        setTimeout(() => { $("#msg-parcela").textContent = ""; }, 2000);
+      });
+    });
+    tbody.querySelectorAll("[data-del-par]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!confirm("¿Eliminar esta parcela? (sus lecturas se conservan)")) return;
+        exp.parcelas = exp.parcelas.filter((p) => p.id !== btn.dataset.delPar);
+        guardarExplotaciones();
+        refrescarTodo();
+      });
+    });
+  }
+
+  /* Formato "FELICITY(57600), ENCORE(14400)" <-> [{nombre, plantas}] */
+  function fmtVariedades(p) {
+    return (p.variedades ?? [])
+      .map((v) => v.plantas ? `${v.nombre}(${v.plantas})` : v.nombre)
+      .join(", ");
+  }
+  function parseVariedades(str) {
+    return str.split(",").map((s) => s.trim()).filter(Boolean).map((s) => {
+      const m = s.match(/^(.+?)\s*\((\d+)\)$/);
+      return m ? { nombre: m[1].trim().toUpperCase(), plantas: +m[2] }
+               : { nombre: s.toUpperCase(), plantas: 0 };
+    });
+  }
+
+  function guardarExplotaciones() {
+    save(LS_EXPLOT, explotaciones);
+    renderTopbar();
+  }
+
+  $("#btn-add-explotacion").addEventListener("click", () => {
+    const nombre = prompt("Nombre de la explotación:");
+    if (!nombre) return;
+    const cultivo = prompt("Cultivo (ej. FRESAS, ARÁNDANOS):") || "";
+    explotaciones.push({
+      id: uid(), nombre: nombre.trim().toUpperCase(), cultivo: cultivo.trim().toUpperCase(), parcelas: [],
+    });
+    guardarExplotaciones();
+    renderExplotaciones();
+  });
+
+  $("#btn-add-parcela").addEventListener("click", () => {
+    const exp = explotacionActiva();
+    const num = exp.parcelas.length + 1;
+    exp.parcelas.push({
+      id: uid(), nombre: "PARC. " + num, area: 0,
+      variedades: [{ nombre: "SIN VARIEDAD", plantas: 0 }],
+    });
+    guardarExplotaciones();
+    refrescarTodo();
+  });
+
+  $("#btn-limpiar").addEventListener("click", () => {
+    if (!confirm("¿Seguro? Se borrarán TODAS las lecturas guardadas.")) return;
+    lecturas = [];
+    save(LS_LECTURAS, lecturas);
+    renderUltimas();
+    alert("Datos borrados.");
+  });
+
+  /* =========================================================
+     IMPORTAR CSV (sincronizar móvil <-> ordenador)
+     Fusiona: actualiza lecturas existentes (misma explotación
+     + fecha + parcela) y añade las nuevas. No duplica.
+  ========================================================= */
+  $("#btn-import").addEventListener("click", () => $("#file-csv").click());
+
+  $("#file-csv").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const res = importarCSV(String(reader.result));
+        normalizarVariedades();
+        alert(
+          `Importación completada:\n\n` +
+          `· Nuevas: ${res.nuevas}\n` +
+          `· Actualizadas: ${res.actualizadas}\n` +
+          `· Ignoradas (vacías): ${res.ignoradas}\n` +
+          (res.explotacionesNuevas ? `· Explotaciones creadas: ${res.explotacionesNuevas}\n` : "") +
+          (res.parcelasNuevas ? `· Parcelas creadas: ${res.parcelasNuevas}\n` : "")
+        );
+        refrescarTodo();
+      } catch (err) {
+        alert("Error al importar: " + err.message);
+      }
+      e.target.value = ""; // permitir reimportar el mismo archivo
+    };
+    reader.readAsText(file, "utf-8");
+  });
+
+  /* Parser CSV entre comillas (soporta ; y , como separador) */
+  function parseCSV(text) {
+    const rows = [];
+    let row = [], campo = "", enComillas = false;
+    // detectar separador por la cabecera
+    const primeraLinea = text.split(/\r?\n/)[0] ?? "";
+    const sep = (primeraLinea.match(/;/g) ?? []).length >= (primeraLinea.match(/,/g) ?? []).length ? ";" : ",";
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (enComillas) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { campo += '"'; i++; }
+          else enComillas = false;
+        } else campo += c;
+      } else if (c === '"') enComillas = true;
+      else if (c === sep) { row.push(campo); campo = ""; }
+      else if (c === "\n") { row.push(campo); rows.push(row); row = []; campo = ""; }
+      else if (c === "\r") { /* ignorar */ }
+      else campo += c;
+    }
+    if (campo !== "" || row.length) { row.push(campo); rows.push(row); }
+    return rows.filter((r) => r.some((c) => c.trim() !== ""));
+  }
+
+  function importarCSV(text) {
+    const rows = parseCSV(text.replace(/^\uFEFF/, ""));
+    if (rows.length < 2) throw new Error("el archivo no tiene datos");
+
+    const header = rows[0].map((h) => h.trim().toLowerCase());
+    const col = (nombre) => header.indexOf(nombre);
+    const iExp = col("explotacion"), iFecha = col("fecha"), iPar = col("parcela"),
+          iZona = col("zona"), iVar = col("variedad"), iPh = col("ph"),
+          iCe = col("ce"), iVol = col("volumen"), iTem = col("temp");
+    if (iFecha < 0 || iPar < 0) throw new Error("faltan columnas 'fecha' y/o 'parcela'");
+
+    const num = (v) => {
+      if (v == null) return null;
+      const s = String(v).trim().replace(",", ".");
+      if (s === "") return null;
+      const n = +s;
+      return isNaN(n) ? null : n;
+    };
+    const normFecha = (v) => {
+      const s = String(v).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const m = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/); // dd/mm/yyyy
+      if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+      return null;
+    };
+
+    let nuevas = 0, actualizadas = 0, ignoradas = 0;
+    let explotacionesNuevas = 0, parcelasNuevas = 0;
+
+    for (let i = 1; i < rows.length; i++) {
+      const c = rows[i];
+      const fecha = normFecha(c[iFecha]);
+      const nombrePar = (c[iPar] ?? "").trim();
+      if (!fecha || !nombrePar) { ignoradas++; continue; }
+
+      // --- Explotación por nombre (crea si no existe) ---
+      const nombreExp = (iExp >= 0 ? (c[iExp] ?? "").trim() : "") || explotacionActiva().nombre;
+      let exp = explotaciones.find((e) => e.nombre.toUpperCase() === nombreExp.toUpperCase());
+      if (!exp) {
+        exp = { id: uid(), nombre: nombreExp.toUpperCase(), cultivo: "", parcelas: [] };
+        explotaciones.push(exp);
+        explotacionesNuevas++;
+      }
+
+      // --- Parcela por nombre dentro de la explotación (crea si no existe) ---
+      let par = exp.parcelas.find((p) => p.nombre.toUpperCase() === nombrePar.toUpperCase());
+      if (!par) {
+        par = { id: uid(), nombre: nombrePar.toUpperCase(), area: 0, variedades: [] };
+        exp.parcelas.push(par);
+        parcelasNuevas++;
+      }
+
+      const existente = lecturas.find(
+        (l) => l.explotacion === exp.id && l.parcela === par.id && l.fecha === fecha
+      );
+      const registro = {
+        explotacion: exp.id, parcela: par.id, fecha,
+        zona: (iZona >= 0 ? (c[iZona] ?? "").trim() : "") || "A",
+        variedad: iVar >= 0 ? (c[iVar] ?? "").trim() : "",
+        ph: num(c[iPh]), ce: num(c[iCe]),
+        volumen: num(c[iVol]), temp: iTem >= 0 ? num(c[iTem]) : null,
+      };
+
+      if (existente) {
+        // solo pisa campos con valor en el archivo
+        Object.keys(registro).forEach((k) => {
+          if (registro[k] !== null && registro[k] !== "" && registro[k] !== "A") existente[k] = registro[k];
+          else if (k === "zona") existente.zona = registro.zona;
+        });
+        actualizadas++;
+      } else {
+        lecturas.push({ id: uid(), ...registro });
+        nuevas++;
+      }
+    }
+
+    save(LS_LECTURAS, lecturas);
+    save(LS_EXPLOT, explotaciones);
+    return { nuevas, actualizadas, ignoradas, explotacionesNuevas, parcelasNuevas };
+  }
+
+  /* =========================================================
+     EXPORTAR CSV
+  ========================================================= */
+  $("#btn-export").addEventListener("click", () => {
+    if (!lecturas.length) { alert("No hay lecturas para exportar."); return; }
+    const header = ["explotacion", "fecha", "parcela", "zona", "variedad", "ph", "ce", "volumen", "temp"];
+    const filas = [...lecturas]
+      .sort((a, b) => a.fecha.localeCompare(b.fecha))
+      .map((l) => {
+        const exp = explotaciones.find((e) => e.id === l.explotacion);
+        const p = getParcela(l.explotacion, l.parcela);
+        return [exp?.nombre ?? "", l.fecha, p?.nombre ?? l.parcela, l.zona, l.variedad, l.ph, l.ce, l.volumen, l.temp]
+          .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";");
+      });
+    const csv = "\uFEFF" + [header.join(";"), ...filas].join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `lecturas-riego-${hoyISO()}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  /* =========================================================
+     INICIO
+  ========================================================= */
+  migrarViejo();
+  seedDemo();
+  normalizarVariedades();
+  renderTopbar();
+  fillParcelaSelects();
+  formLectura.fecha.value = hoyISO();
+  renderGrid();
+  renderUltimas();
+})();
