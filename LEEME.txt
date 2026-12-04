@@ -1,8 +1,17 @@
-FUENTE PINETE S.L. — CONTROL DE RIEGO
+FUENTE PINETE S.L. - CONTROL DE RIEGO
 ======================================
 
-INSTALACIÓN
------------
+EN LA NUBE (RECOMENDADO)
+------------------------
+Ya está publicado en GitHub Pages:
+
+    https://feliperegisof-droid.github.io/control-riego/
+
+Ábrelo en el PC o en el móvil (Chrome/Edge/Safari). En el móvil, menú del
+navegador → "Añadir a pantalla de inicio" queda como una app.
+
+INSTALACIÓN OFFLINE
+-------------------
 El programa son solo 3 archivos dentro de esta carpeta:
 
     index.html
@@ -11,6 +20,15 @@ El programa son solo 3 archivos dentro de esta carpeta:
 
 No necesita instalación ni servidor. Doble clic en "index.html" y se abre
 en el navegador.
+
+SONDA Y LISÍMETRO
+-----------------
+La barra superior tiene un interruptor "Sonda | Lisímetro". Al cambiarlo,
+todo el programa pasa al otro modo: registro diario, nueva lectura, panel
+de control y alertas. Cada lectura guarda su tipo, así que no se mezclan.
+
+En el Panel de control hay un filtro "Sonda + Lisímetro / Solo sonda /
+Solo lisímetro" para ver las dos curvas juntas en las mismas gráficas.
 
 CÓPIA A OTRO ORDENADOR
 ----------------------
@@ -23,23 +41,11 @@ Cada ordenador guarda sus propios datos dentro del navegador.
 Para pasar los datos: en el origen pulsa "Exportar CSV" y en el destino
 "Importar CSV". El programa fusiona sin duplicar.
 
-CÓPIA AL MÓVIL
---------------
-Los navegadores de móvil abren mal un archivo local con datos, así que lo
-mejor es publicarlo gratis y abrirlo por URL:
-
-1. Entra en https://app.netlify.com/drop
-2. Arrastra la carpeta "control-riego" a la página.
-3. Te da una URL (p. ej. algo.netlify.app). Ábrela en el móvil.
-4. En el móvil: menú del navegador → "Añadir a pantalla de inicio"
-   (queda como una app).
-
-Alternativas: GitHub Pages, Cloudflare Pages, Vercel.
-
-DATOS ENTRE DISPOSITIVOS
-------------------------
+DATOS ENTRE DISPOSITIVOS (MÓVIL ↔ PC)
+-------------------------------------
 Móvil → Ordenador:  Exportar CSV en el móvil, Importar CSV en el ordenador.
 Ordenador → Móvil:  igual, al revés.
+El CSV lleva columna "tipo" (sonda / lisimetro) e incluye ambas lecturas.
 El CSV acepta formato con ";" o ",", y fechas "aaaa-mm-dd" o "dd/mm/aaaa".
 
 REQUISITOS
@@ -50,6 +56,6 @@ REQUISITOS
 
 DATOS DE EJEMPLO
 ----------------
-La primera vez se generan lecturas ficticias de 60 días para ver el panel
-funcionando. Antes de meter tus datos reales: Configuración → Borrar todos
-los datos.
+La primera vez se generan lecturas ficticias de 60 días (tanto de sonda
+como de lisímetro) para ver el panel funcionando. Antes de meter tus
+datos reales: Configuración → Borrar todos los datos.

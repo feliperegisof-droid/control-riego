@@ -84,6 +84,7 @@
   /* ---------- Datos de ejemplo (solo primera vez) ---------- */
   function seedDemo() {
     if (localStorage.getItem(LS_LECTURAS) !== null) return;
+    localStorage.setItem("riego.demoSeed", "1");
     const hoy = new Date();
     for (let d = 59; d >= 0; d--) {
       const f = new Date(hoy); f.setDate(hoy.getDate() - d);
@@ -101,6 +102,38 @@
             ce: Math.round(1050 + Math.random() * 450),
             volumen: Math.round(700 + Math.random() * 350),
             temp: +(14 + Math.random() * 14).toFixed(1),
+          });
+        });
+      });
+    }
+    save(LS_LECTURAS, lecturas);
+  }
+
+  /* ---------- Datos de ejemplo de LISÍMETRO (una sola vez) ----------
+     Solo se genera si aún no hay NINGUNA lectura de lisímetro y todas
+     las existentes son antiguas (sin campo 'tipo' → previas a esta función). */
+  function seedDemoLisimetro() {
+    if (localStorage.getItem("riego.lisiSeed") === "1") return;
+    localStorage.setItem("riego.lisiSeed", "1");
+    if (lecturas.some((l) => l.tipo != null)) return;         // ya hay datos con tipo
+    if (!lecturas.length) return;                             // almacén vacío
+
+    const hoy = new Date();
+    for (let d = 59; d >= 0; d--) {
+      const f = new Date(hoy); f.setDate(hoy.getDate() - d);
+      const fecha = toISO(f);
+      if (f.getDay() === 0) continue;
+      explotaciones.forEach((exp) => {
+        exp.parcelas.forEach((p) => {
+          if (Math.random() < 0.55) return; // menos frecuente que la sonda
+          lecturas.push({
+            id: uid(), fecha, explotacion: exp.id, parcela: p.id, tipo: "lisimetro",
+            zona: Math.random() < 0.5 ? "A" : "B",
+            variedad: p.variedades[0]?.nombre ?? "",
+            ph: +(5.6 + Math.random() * 1.3).toFixed(1),
+            ce: Math.round(1000 + Math.random() * 500),
+            volumen: Math.round(300 + Math.random() * 400),
+            temp: +(13 + Math.random() * 15).toFixed(1),
           });
         });
       });
@@ -152,6 +185,9 @@
   /* ---------- Estado ---------- */
   let fechaActiva = hoyISO();
   let editandoId = null;
+  const LS_TIPO = "riego.tipoLectura";
+  let tipoLectura = localStorage.getItem(LS_TIPO) === "lisimetro" ? "lisimetro" : "sonda";
+  const NOMBRE_TIPO = { sonda: "Sonda", lisimetro: "Lisímetro" };
 
   /* =========================================================
      NAVEGACIÓN
@@ -180,7 +216,28 @@
     sel.innerHTML = explotaciones
       .map((e) => `<option value="${e.id}"${e.id === activaId ? " selected" : ""}>${e.nombre}</option>`)
       .join("");
+
+    // Interruptor Sonda / Lisímetro
+    $$("#seg-tipo button").forEach((b) =>
+      b.classList.toggle("active", b.dataset.tipo === tipoLectura)
+    );
+    // Insignias en las vistas
+    ["#badge-registro", "#badge-nueva"].forEach((id) => {
+      const el = $(id);
+      if (!el) return;
+      el.textContent = NOMBRE_TIPO[tipoLectura];
+      el.classList.toggle("lisi", tipoLectura === "lisimetro");
+    });
   }
+
+  $$("#seg-tipo button").forEach((b) => {
+    b.addEventListener("click", () => {
+      if (b.dataset.tipo === tipoLectura) return;
+      tipoLectura = b.dataset.tipo;
+      localStorage.setItem(LS_TIPO, tipoLectura);
+      refrescarTodo();
+    });
+  });
 
   $("#select-explotacion").addEventListener("change", (e) => {
     activaId = e.target.value;
@@ -219,9 +276,13 @@
 
   function lecturaDe(fecha, parcelaId) {
     return lecturas.find(
-      (l) => l.fecha === fecha && l.parcela === parcelaId && l.explotacion === activaId
+      (l) => l.fecha === fecha && l.parcela === parcelaId &&
+             l.explotacion === activaId && tipoDe(l) === tipoLectura
     );
   }
+
+  /* Tipo de una lectura: las antiguas (sin campo) son de sonda */
+  const tipoDe = (l) => (l.tipo === "lisimetro" ? "lisimetro" : "sonda");
 
   function renderGrid() {
     $("#fecha-input").value = fechaActiva;
@@ -336,6 +397,7 @@
     return {
       fecha: form.fecha.value,
       parcela: form.parcela.value,
+      tipo: tipoLectura,
       zona: form.zona.value,
       variedad: form.variedad.value,
       ph: form.ph.value === "" ? null : +form.ph.value,
@@ -380,7 +442,8 @@
       $("#btn-cancel-edit").classList.add("hidden");
     } else {
       const existente = lecturas.find(
-        (l) => l.fecha === data.fecha && l.parcela === data.parcela && l.explotacion === activaId
+        (l) => l.fecha === data.fecha && l.parcela === data.parcela &&
+               l.explotacion === activaId && tipoDe(l) === tipoLectura
       );
       if (existente) Object.assign(existente, data);
       else lecturas.push({ id: uid(), ...data });
@@ -404,13 +467,13 @@
   function renderUltimas() {
     const tbody = $("#tabla-ultimas tbody");
     const recientes = [...lecturas]
-      .filter((l) => l.explotacion === activaId)
+      .filter((l) => l.explotacion === activaId && tipoDe(l) === tipoLectura)
       .sort((a, b) => b.fecha.localeCompare(a.fecha))
       .slice(0, 12);
 
     tbody.innerHTML = recientes.length
       ? ""
-      : `<tr><td colspan="9" style="color:var(--muted)">Sin lecturas todavía</td></tr>`;
+      : `<tr><td colspan="9" style="color:var(--muted)">Sin lecturas de ${NOMBRE_TIPO[tipoLectura].toLowerCase()} todavía</td></tr>`;
 
     recientes.forEach((l) => {
       const p = getParcela(activaId, l.parcela);
@@ -469,6 +532,7 @@
     });
   });
   $("#filter-parcela").addEventListener("change", renderDashboard);
+  $("#filter-tipo").addEventListener("change", renderDashboard);
 
   function rangoFechas() {
     const hoy = new Date();
@@ -497,11 +561,14 @@
     return { desde, hasta: hoy };
   }
 
-  function datosFiltrados() {
+  /* tipoSel: "ambos" | "sonda" | "lisimetro" */
+  function datosFiltrados(tipoSel) {
     const { desde, hasta } = rangoFechas();
     const parcelaSel = $("#filter-parcela").value;
+    const t = tipoSel ?? "ambos";
     return lecturas.filter((l) => {
       if (l.explotacion !== activaId) return false;
+      if (t !== "ambos" && tipoDe(l) !== t) return false;
       const f = new Date(l.fecha + "T12:00:00");
       if (f < desde || f > hasta) return false;
       if (parcelaSel !== "all" && l.parcela !== parcelaSel) return false;
@@ -518,37 +585,54 @@
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }
 
-  function renderDashboard() {
-    const datos = datosFiltrados();
-    const grupos = agruparPorFecha(datos);
+  const COLORES_TIPO = { sonda: "#22a55c", lisimetro: "#7c5cd6" };
 
-    const etiquetas = grupos.map(([f]) => fmtFecha(f));
+  function renderDashboard() {
+    const tipoSel = $("#filter-tipo").value; // "ambos" | "sonda" | "lisimetro"
+    const series = tipoSel === "ambos" ? ["sonda", "lisimetro"] : [tipoSel];
+
+    const etiquetasSet = new Set();
+    series.forEach((t) => {
+      agruparPorFecha(datosFiltrados(t)).forEach(([f]) => etiquetasSet.add(f));
+    });
+    const fechas = [...etiquetasSet].sort();
+    const etiquetas = fechas.map(fmtFecha);
+
     const avg = (arr, key) => {
       const v = arr.map((x) => x[key]).filter((x) => x !== null && x !== undefined);
       return v.length ? +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2) : null;
     };
     const sum = (arr, key) => arr.reduce((a, x) => a + (x[key] ?? 0), 0);
 
-    renderKPIs(datos);
+    /* Serie por tipo, alineada a TODAS las fechas (huecos = null) */
+    const construir = (key, calc) =>
+      series.map((t) => {
+        const grupos = new Map(agruparPorFecha(datosFiltrados(t)));
+        return {
+          label: NOMBRE_TIPO[t],
+          color: COLORES_TIPO[t],
+          data: fechas.map((f) => {
+            const arr = grupos.get(f);
+            return arr ? calc(arr, key) : null;
+          }),
+        };
+      });
+
+    const datos = datosFiltrados(tipoSel);
+    renderKPIs(datos, tipoSel);
     renderAlertas(datos);
 
-    makeChart("chart-ph", "line", etiquetas,
-      grupos.map(([, arr]) => avg(arr, "ph")),
-      { color: "#e8a33d", label: "pH", min: 4, max: 9 });
-
-    makeChart("chart-ce", "line", etiquetas,
-      grupos.map(([, arr]) => avg(arr, "ce")),
-      { color: "#7b5cd6", label: "C.E. (µS/cm)" });
-
-    makeChart("chart-vol", "bar", etiquetas,
-      grupos.map(([, arr]) => sum(arr, "volumen")),
-      { color: "#2f80c2", label: "Volumen (m³)" });
+    makeChart("chart-ph", "line", etiquetas, construir("ph", avg),
+      { min: 4, max: 9 });
+    makeChart("chart-ce", "line", etiquetas, construir("ce", avg), {});
+    makeChart("chart-vol", "bar", etiquetas, construir("volumen", sum), {});
   }
 
-  function renderKPIs(datos) {
+  function renderKPIs(datos, tipoSel) {
     const cont = $("#kpis");
+    const etiquetaTipo = tipoSel === "ambos" ? "Sonda + Lisímetro" : NOMBRE_TIPO[tipoSel];
     if (!datos.length) {
-      cont.innerHTML = `<div class="kpi"><div class="value">—</div><div class="label">Sin datos en este rango</div></div>`;
+      cont.innerHTML = `<div class="kpi"><div class="value">—</div><div class="label">Sin datos de ${etiquetaTipo.toLowerCase()} en este rango</div></div>`;
       return;
     }
     const avg = (key) => {
@@ -582,7 +666,7 @@
       <div class="kpi">
         <div class="kpi-icon" style="background:var(--green-100);color:var(--green-600)"><i class="fa-solid fa-clipboard-list"></i></div>
         <div class="value">${datos.length}</div>
-        <div class="label">Lecturas registradas</div>
+        <div class="label">Lecturas · ${etiquetaTipo}</div>
       </div>`;
   }
 
@@ -622,32 +706,56 @@
       }).join("");
   }
 
-  function makeChart(id, tipo, labels, data, opt) {
+  /* series: [{ label, color, data }] — una o dos (sonda / lisímetro) */
+  function makeChart(id, chartType, labels, series, opt = {}) {
     if (charts[id]) charts[id].destroy();
     const ctx = document.getElementById(id);
+    const dosSeries = series.length > 1;
     charts[id] = new Chart(ctx, {
-      type: tipo,
+      type: chartType,
       data: {
         labels,
-        datasets: [{
-          label: opt.label,
-          data,
-          borderColor: opt.color,
-          backgroundColor: tipo === "bar" ? opt.color + "cc" : opt.color + "33",
-          borderWidth: 2,
-          fill: tipo !== "bar",
+        datasets: series.map((s) => ({
+          label: s.label,
+          data: s.data,
+          borderColor: s.color,
+          backgroundColor: chartType === "bar" ? s.color + "cc" : s.color + "2e",
+          borderWidth: 2.5,
+          fill: chartType !== "bar",
           tension: 0.3,
           pointRadius: labels.length > 40 ? 0 : 3,
-          borderRadius: tipo === "bar" ? 6 : 0,
-        }],
+          borderRadius: chartType === "bar" ? 6 : 0,
+          spanGaps: true,
+        })),
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: {
+            display: dosSeries,
+            position: "top",
+            align: "end",
+            labels: {
+              usePointStyle: true, boxWidth: 8,
+              color: "#6d7f75", font: { family: "Inter", size: 12, weight: "600" },
+            },
+          },
+          tooltip: {
+            callbacks: {
+              afterBody: (items) => {
+                const i = items[0]?.dataIndex;
+                const fecha = labels[i];
+                if (!fecha) return "";
+                return "Fecha: " + fecha;
+              },
+            },
+          },
+        },
         scales: {
-          x: { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12, color: "#6b7a72" }, grid: { display: false } },
-          y: { min: opt.min, max: opt.max, ticks: { color: "#6b7a72" }, grid: { color: "#eef2ef" } },
+          x: { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12, color: "#6d7f75" }, grid: { display: false } },
+          y: { min: opt.min, max: opt.max, ticks: { color: "#6d7f75" }, grid: { color: "#eef2ef" } },
         },
       },
     });
@@ -871,9 +979,12 @@
     const header = rows[0].map((h) => h.trim().toLowerCase());
     const col = (nombre) => header.indexOf(nombre);
     const iExp = col("explotacion"), iFecha = col("fecha"), iPar = col("parcela"),
-          iZona = col("zona"), iVar = col("variedad"), iPh = col("ph"),
+          iTipo = col("tipo"), iZona = col("zona"), iVar = col("variedad"), iPh = col("ph"),
           iCe = col("ce"), iVol = col("volumen"), iTem = col("temp");
     if (iFecha < 0 || iPar < 0) throw new Error("faltan columnas 'fecha' y/o 'parcela'");
+    /* CSV antiguos sin columna 'tipo' → sonda */
+    const normTipo = (v) =>
+      String(v ?? "").trim().toLowerCase().startsWith("lisi") ? "lisimetro" : "sonda";
 
     const num = (v) => {
       if (v == null) return null;
@@ -916,11 +1027,13 @@
         parcelasNuevas++;
       }
 
+      const tipoFila = iTipo >= 0 ? normTipo(c[iTipo]) : "sonda";
       const existente = lecturas.find(
-        (l) => l.explotacion === exp.id && l.parcela === par.id && l.fecha === fecha
+        (l) => l.explotacion === exp.id && l.parcela === par.id && l.fecha === fecha &&
+               tipoDe(l) === tipoFila
       );
       const registro = {
-        explotacion: exp.id, parcela: par.id, fecha,
+        explotacion: exp.id, parcela: par.id, fecha, tipo: tipoFila,
         zona: (iZona >= 0 ? (c[iZona] ?? "").trim() : "") || "A",
         variedad: iVar >= 0 ? (c[iVar] ?? "").trim() : "",
         ph: num(c[iPh]), ce: num(c[iCe]),
@@ -950,13 +1063,13 @@
   ========================================================= */
   $("#btn-export").addEventListener("click", () => {
     if (!lecturas.length) { alert("No hay lecturas para exportar."); return; }
-    const header = ["explotacion", "fecha", "parcela", "zona", "variedad", "ph", "ce", "volumen", "temp"];
+    const header = ["explotacion", "fecha", "parcela", "tipo", "zona", "variedad", "ph", "ce", "volumen", "temp"];
     const filas = [...lecturas]
       .sort((a, b) => a.fecha.localeCompare(b.fecha))
       .map((l) => {
         const exp = explotaciones.find((e) => e.id === l.explotacion);
         const p = getParcela(l.explotacion, l.parcela);
-        return [exp?.nombre ?? "", l.fecha, p?.nombre ?? l.parcela, l.zona, l.variedad, l.ph, l.ce, l.volumen, l.temp]
+        return [exp?.nombre ?? "", l.fecha, p?.nombre ?? l.parcela, tipoDe(l), l.zona, l.variedad, l.ph, l.ce, l.volumen, l.temp]
           .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";");
       });
     const csv = "\uFEFF" + [header.join(";"), ...filas].join("\r\n");
@@ -973,6 +1086,7 @@
   ========================================================= */
   migrarViejo();
   seedDemo();
+  seedDemoLisimetro();
   normalizarVariedades();
   renderTopbar();
   fillParcelaSelects();

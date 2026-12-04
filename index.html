@@ -59,10 +59,16 @@
           <span id="tb-cultivo"></span>
         </div>
       </div>
-      <label class="topbar-select">
-        <i class="fa-solid fa-chevron-down"></i>
-        <select id="select-explotacion" title="Cambiar explotación"></select>
-      </label>
+      <div class="topbar-actions">
+        <div class="seg seg-tipo" id="seg-tipo" title="Tipo de lectura">
+          <button data-tipo="sonda" class="active"><i class="fa-solid fa-vial"></i> Sonda</button>
+          <button data-tipo="lisimetro"><i class="fa-solid fa-flask"></i> Lisímetro</button>
+        </div>
+        <label class="topbar-select">
+          <i class="fa-solid fa-chevron-down"></i>
+          <select id="select-explotacion" title="Cambiar explotación"></select>
+        </label>
+      </div>
     </div>
 
     <!-- ---------- VISTA: REGISTRO DIARIO ---------- -->
@@ -70,7 +76,9 @@
       <header class="view-header">
         <div>
           <h2><i class="fa-solid fa-table-cells"></i> Registro diario</h2>
-          <p class="subtitle">Rejilla de lecturas por parcela — pulsa una celda para editarla</p>
+          <p class="subtitle">Rejilla de lecturas por parcela — pulsa una celda para editarla
+            <span class="mode-badge" id="badge-registro">Sonda</span>
+          </p>
         </div>
         <div class="date-nav">
           <button id="fecha-prev" class="btn btn-icon" title="Día anterior"><i class="fa-solid fa-chevron-left"></i></button>
@@ -94,7 +102,9 @@
       <header class="view-header">
         <div>
           <h2><i class="fa-solid fa-plus"></i> Nueva lectura</h2>
-          <p class="subtitle">Introduce los datos recogidos en la sonda</p>
+          <p class="subtitle">Introduce los datos recogidos
+            <span class="mode-badge" id="badge-nueva">Sonda</span>
+          </p>
         </div>
       </header>
 
@@ -174,6 +184,11 @@
             <button data-rango="mes">Mes</button>
             <button data-rango="campana">Campaña</button>
           </div>
+          <select id="filter-tipo" class="select-sm" title="Tipo de lectura">
+            <option value="ambos">Sonda + Lisímetro</option>
+            <option value="sonda">Solo sonda</option>
+            <option value="lisimetro">Solo lisímetro</option>
+          </select>
           <select id="filter-parcela" class="select-sm"></select>
         </div>
       </header>
