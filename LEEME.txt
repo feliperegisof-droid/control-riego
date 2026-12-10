@@ -37,6 +37,14 @@ zonas (Zona A / Zona B): puedes elegir la parcela entera o solo una de
 sus zonas (p. ej. PARC. 1 solo Zona A). Los KPIs, las alertas y las
 gráficas se recalculan al instante según lo seleccionado.
 
+Las gráficas separan cada combinación en su propia serie (hasta 4):
+"Sonda · Zona A", "Sonda · Zona B", "Lisímetro · Zona A" y
+"Lisímetro · Zona B". La zona B se dibuja con línea discontinua y tono
+más claro para distinguirla de un vistazo. El gráfico de Volumen usa
+barras apiladas: la altura total es el volumen del día y los colores
+muestran cuánto aporta cada tipo y zona (pasa el ratón por encima para
+ver el desglose). Si filtras tipo o zona, las series se reducen solas.
+
 CÓPIA A OTRO ORDENADOR
 ----------------------
 1. Copia toda la carpeta "control-riego" (p. ej. en un pen USB, por correo,
