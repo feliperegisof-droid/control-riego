@@ -32,8 +32,10 @@ Solo lisímetro" para ver las dos curvas juntas en las mismas gráficas.
 
 Junto al filtro de tipo hay un desplegable de PARCELAS con casillas:
 permite consultar una sola parcela, varias o todas a la vez (con atajos
-"Todas", "Ninguna" e "Invertir"). Los KPIs, las alertas y las gráficas
-se recalculan al instante según las parcelas marcadas.
+"Todas", "Ninguna" e "Invertir"). Cada parcela muestra además sus dos
+zonas (Zona A / Zona B): puedes elegir la parcela entera o solo una de
+sus zonas (p. ej. PARC. 1 solo Zona A). Los KPIs, las alertas y las
+gráficas se recalculan al instante según lo seleccionado.
 
 CÓPIA A OTRO ORDENADOR
 ----------------------

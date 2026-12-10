@@ -242,7 +242,7 @@
   $("#select-explotacion").addEventListener("change", (e) => {
     activaId = e.target.value;
     localStorage.setItem(LS_ACTIVA, activaId);
-    parcelasSel = null; // reiniciar selección de parcelas
+    filtroParcelas = null; // reiniciar selección de parcelas y zonas
     refrescarTodo();
   });
 
@@ -532,21 +532,41 @@
     });
   });
   /* =========================================================
-     FILTRO MULTI-PARCELA (panel de control)
-     parcelasSel: null = todas · Set(ids) = solo esas (vacío = ninguna)
+     FILTRO MULTI-PARCELA + ZONAS (panel de control)
+     filtroParcelas:
+       null                              → todas las parcelas, ambas zonas
+       Map<parcelaId, Set<"A"|"B">>      → solo esas combinaciones
+       (una parcela ausente del Map = NO seleccionada)
   ========================================================= */
-  let parcelasSel = null;
+  let filtroParcelas = null;
 
+  const ZONAS = ["A", "B"];
   const idsActivas = () => parcelasActivas().map((p) => p.id);
+  const todasZonas = () => new Set(ZONAS);
+  /* Zona de una lectura: vacías o antiguas → A */
+  const zonaDe = (l) => (l.zona === "B" ? "B" : "A");
+
+  /* Valida, elimina lo que ya no exista y colapsa a null si está todo */
+  function normalizarFiltro(m) {
+    const validas = idsActivas();
+    const out = new Map();
+    m.forEach((zs, id) => {
+      if (!validas.includes(id)) return;
+      const z = new Set([...zs].filter((x) => ZONAS.includes(x)));
+      if (z.size) out.set(id, z);
+    });
+    const todo = out.size === validas.length &&
+      [...out.values()].every((z) => z.size === ZONAS.length);
+    return todo ? null : out;
+  }
 
   function seleccionActual() {
-    if (parcelasSel === null) return null;
-    const validas = new Set(idsActivas());
-    const s = new Set([...parcelasSel].filter((id) => validas.has(id)));
+    if (filtroParcelas === null) return null;
+    const m = normalizarFiltro(filtroParcelas);
     // Si desaparecieron todas las seleccionadas (p. ej. cambio de explotación) → todas
-    if (parcelasSel.size > 0 && s.size === 0) { parcelasSel = null; return null; }
-    parcelasSel = s;
-    return s;
+    if (filtroParcelas.size > 0 && m && m.size === 0) { filtroParcelas = null; return null; }
+    filtroParcelas = m;
+    return m;
   }
 
   function renderFiltroParcelas() {
@@ -554,23 +574,56 @@
     if (!list) return;
     const sel = seleccionActual();
     const activas = parcelasActivas();
+    const zonasDe = (id) => (sel ? (sel.get(id) ?? new Set()) : todasZonas());
 
     list.innerHTML = activas.length
-      ? activas.map((p) => `
-          <label class="multi-item">
-            <input type="checkbox" value="${p.id}" ${!sel || sel.has(p.id) ? "checked" : ""}>
-            <span class="multi-name">${p.nombre}</span>
-            <span class="multi-sub">${p.area ? fmtNum(p.area) + " m²" : ""}</span>
-          </label>`).join("")
+      ? activas.map((p) => {
+          const zs = zonasDe(p.id);
+          return `
+          <div class="multi-grupo">
+            <label class="multi-item">
+              <input type="checkbox" data-parcela="${p.id}" ${zs.size === 2 ? "checked" : ""}>
+              <span class="multi-name">${p.nombre}</span>
+              <span class="multi-sub">${p.area ? fmtNum(p.area) + " m²" : ""}</span>
+            </label>
+            <div class="multi-zonas">
+              ${ZONAS.map((z) => `
+                <label class="zona-chip">
+                  <input type="checkbox" data-parcela="${p.id}" data-zona="${z}" ${zs.has(z) ? "checked" : ""}>
+                  <span>Zona ${z}</span>
+                </label>`).join("")}
+            </div>
+          </div>`;
+        }).join("")
       : `<div class="multi-empty">Sin parcelas configuradas</div>`;
 
+    /* Parcela con una sola zona → casilla en estado intermedio */
+    list.querySelectorAll("input[data-parcela]:not([data-zona])").forEach((cb) => {
+      const zs = zonasDe(cb.dataset.parcela);
+      cb.indeterminate = zs.size === 1;
+    });
+
+    /* Etiqueta del botón */
     const label = $("#ms-parcela-label");
-    if (!sel || sel.size === activas.length) label.textContent = "Todas las parcelas";
+    if (!sel) label.textContent = "Todas las parcelas";
     else if (sel.size === 0) label.textContent = "Sin parcelas";
-    else if (sel.size === 1) {
-      const p = activas.find((x) => x.id === [...sel][0]);
-      label.textContent = p?.nombre ?? "1 parcela";
-    } else label.textContent = `${sel.size} de ${activas.length} parcelas`;
+    else {
+      const base = sel.size === activas.length
+        ? "Todas las parcelas"
+        : sel.size === 1
+          ? (activas.find((p) => p.id === [...sel.keys()][0])?.nombre ?? "1 parcela")
+          : `${sel.size} de ${activas.length} parcelas`;
+      const algunaCompleta = [...sel.values()].some((z) => z.size === 2);
+      const todasA = [...sel.values()].every((z) => z.size === 1 && z.has("A"));
+      const todasB = [...sel.values()].every((z) => z.size === 1 && z.has("B"));
+      let suf = "";
+      if (!algunaCompleta) {
+        if (todasA) suf = " · Zona A";
+        else if (todasB) suf = " · Zona B";
+        else suf = " · zonas mixtas";
+      }
+      label.textContent = base + suf;
+    }
   }
 
   /* Abrir / cerrar el desplegable */
@@ -583,14 +636,24 @@
     if (wrap && !wrap.contains(e.target)) wrap.classList.remove("open");
   });
 
-  /* Marcar / desmarcar una parcela */
+  /* Marcar/desmarcar parcela y sus zonas A/B */
   $("#ms-parcela-list").addEventListener("change", (e) => {
     const cb = e.target;
-    if (cb.type !== "checkbox") return;
-    const activas = idsActivas();
-    const sel = seleccionActual() ?? new Set(activas);
-    if (cb.checked) sel.add(cb.value); else sel.delete(cb.value);
-    parcelasSel = sel.size === activas.length ? null : sel;
+    if (cb.type !== "checkbox" || !cb.dataset.parcela) return;
+    const sel = seleccionActual() ??
+      new Map(idsActivas().map((id) => [id, todasZonas()]));
+    const id = cb.dataset.parcela;
+
+    if (cb.dataset.zona) {
+      const zs = sel.get(id) ?? new Set();
+      if (cb.checked) zs.add(cb.dataset.zona); else zs.delete(cb.dataset.zona);
+      if (zs.size) sel.set(id, zs); else sel.delete(id);
+    } else {
+      // Casilla de la parcela: marcada → ambas zonas; desmarcada → fuera
+      if (cb.checked) sel.set(id, todasZonas()); else sel.delete(id);
+    }
+
+    filtroParcelas = normalizarFiltro(sel);
     renderFiltroParcelas();
     renderDashboard();
   });
@@ -601,12 +664,19 @@
     if (!btn) return;
     e.stopPropagation();
     const activas = idsActivas();
-    const actual = seleccionActual() ?? new Set(activas);
-    if (btn.dataset.act === "todas") parcelasSel = null;
-    if (btn.dataset.act === "ninguna") parcelasSel = new Set();
+    const actual = seleccionActual() ??
+      new Map(activas.map((id) => [id, todasZonas()]));
+
+    if (btn.dataset.act === "todas") filtroParcelas = null;
+    if (btn.dataset.act === "ninguna") filtroParcelas = new Map();
     if (btn.dataset.act === "invertir") {
-      const inv = new Set(activas.filter((id) => !actual.has(id)));
-      parcelasSel = inv.size === activas.length ? null : inv;
+      const inv = new Map();
+      activas.forEach((id) => {
+        const actuales = actual.get(id) ?? new Set();
+        const nuevas = ZONAS.filter((z) => !actuales.has(z));
+        if (nuevas.length) inv.set(id, new Set(nuevas));
+      });
+      filtroParcelas = normalizarFiltro(inv);
     }
     renderFiltroParcelas();
     renderDashboard();
@@ -644,14 +714,17 @@
   /* tipoSel: "ambos" | "sonda" | "lisimetro" */
   function datosFiltrados(tipoSel) {
     const { desde, hasta } = rangoFechas();
-    const selParcelas = seleccionActual(); // null = todas
+    const selParcelas = seleccionActual(); // null = todas las parcelas y zonas
     const t = tipoSel ?? "ambos";
     return lecturas.filter((l) => {
       if (l.explotacion !== activaId) return false;
       if (t !== "ambos" && tipoDe(l) !== t) return false;
       const f = new Date(l.fecha + "T12:00:00");
       if (f < desde || f > hasta) return false;
-      if (selParcelas && !selParcelas.has(l.parcela)) return false;
+      if (selParcelas) {
+        const zs = selParcelas.get(l.parcela);
+        if (!zs || !zs.has(zonaDe(l))) return false;
+      }
       return true;
     });
   }
@@ -892,7 +965,7 @@
       btn.addEventListener("click", () => {
         activaId = btn.dataset.activar;
         localStorage.setItem(LS_ACTIVA, activaId);
-        parcelasSel = null;
+        filtroParcelas = null;
         refrescarTodo();
       });
     });
@@ -903,7 +976,7 @@
         if (!confirm("¿Eliminar esta explotación y todas sus parcelas? (las lecturas se conservan)")) return;
         explotaciones = explotaciones.filter((e) => e.id !== id);
         if (activaId === id) activaId = explotaciones[0].id;
-        parcelasSel = null;
+        filtroParcelas = null;
         localStorage.setItem(LS_ACTIVA, activaId);
         guardarExplotaciones();
         refrescarTodo();

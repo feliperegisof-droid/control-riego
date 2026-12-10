@@ -234,7 +234,7 @@ nav { display: flex; flex-direction: column; gap: 6px; flex: 1; }
   padding: 7px 6px; border-radius: 8px; cursor: pointer; transition: background .15s;
 }
 .multi-actions button:hover { background: var(--green-100); }
-.multi-list { max-height: 260px; overflow-y: auto; padding: 2px; }
+.multi-list { max-height: 330px; overflow-y: auto; padding: 2px; }
 .multi-item {
   display: flex; align-items: center; gap: 10px;
   padding: 9px 10px; border-radius: 9px; cursor: pointer;
@@ -248,6 +248,31 @@ nav { display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .multi-name { font-size: 13.5px; font-weight: 600; color: var(--text); }
 .multi-sub { font-size: 11.5px; color: var(--muted); margin-left: auto; white-space: nowrap; }
 .multi-empty { padding: 12px; font-size: 13px; color: var(--muted); text-align: center; }
+
+/* Parcela + sus zonas A/B */
+.multi-grupo { border-bottom: 1px dashed #e6ece8; }
+.multi-grupo:last-child { border-bottom: 0; }
+.multi-grupo .multi-item { margin-bottom: 2px; }
+.multi-zonas {
+  display: flex; gap: 6px; padding: 0 10px 9px 37px;
+}
+.zona-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: #f1f5f2; border: 1px solid transparent;
+  border-radius: 999px; padding: 4px 11px;
+  font-size: 11.5px; font-weight: 700; color: var(--muted);
+  cursor: pointer; transition: background .15s, color .15s, border-color .15s;
+}
+.zona-chip:hover { background: var(--green-100); }
+.zona-chip:has(input:checked) {
+  background: var(--green-100); border-color: #bfe0cd; color: var(--green-700);
+}
+.zona-chip input { width: 13px; height: 13px; accent-color: var(--green-600); cursor: pointer; margin: 0; }
+.multi-item input:indeterminate {
+  accent-color: var(--green-600);
+  box-shadow: inset 0 0 0 2px var(--green-600);
+  background: var(--green-600);
+}
 
 select, input[type="text"], input[type="number"], input[type="date"] {
   padding: 10px 13px; border: 1.5px solid var(--border); border-radius: 11px;
