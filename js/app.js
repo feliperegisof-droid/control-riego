@@ -739,10 +739,10 @@
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }
 
-  /* Color por ZONA: A = verde, B = azul · tono fuerte = sonda, claro = lisímetro */
+  /* Color por TIPO: sonda = verde, lisímetro = azul · tono claro = A, oscuro = B */
   const COLORES_ZONA = {
-    A: { sonda: "#16a34a", lisimetro: "#86efac" },
-    B: { sonda: "#2563eb", lisimetro: "#93c5fd" },
+    A: { sonda: "#22a55c", lisimetro: "#3b82f6" },
+    B: { sonda: "#15803d", lisimetro: "#1d4ed8" },
   };
 
   function renderDashboard() {
