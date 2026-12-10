@@ -739,8 +739,11 @@
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }
 
-  const COLORES_TIPO = { sonda: "#22a55c", lisimetro: "#7c5cd6" };
-  const COLORES_CLAROS = { sonda: "#8ed6a5", lisimetro: "#b9a6ee" };
+  /* Color por ZONA: A = verde, B = azul · tono fuerte = sonda, claro = lisímetro */
+  const COLORES_ZONA = {
+    A: { sonda: "#16a34a", lisimetro: "#86efac" },
+    B: { sonda: "#2563eb", lisimetro: "#93c5fd" },
+  };
 
   function renderDashboard() {
     const tipoSel = $("#filter-tipo").value; // "ambos" | "sonda" | "lisimetro"
@@ -775,8 +778,7 @@
     const dosZonas = zonas.length > 1;
     const etiquetaSerie = (c) =>
       dosZonas ? `${NOMBRE_TIPO[c.t]} · Zona ${c.z}` : NOMBRE_TIPO[c.t];
-    const colorSerie = (c) =>
-      dosZonas && c.z === "B" ? COLORES_CLAROS[c.t] : COLORES_TIPO[c.t];
+    const colorSerie = (c) => COLORES_ZONA[c.z][c.t];
 
     const construir = (key, calc) =>
       combos.map((c) => {
