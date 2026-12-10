@@ -741,7 +741,7 @@
 
   /* Color por TIPO: sonda = verde, lisímetro = azul · tono claro = A, oscuro = B */
   const COLORES_ZONA = {
-    A: { sonda: "#a7f3d0", lisimetro: "#bfdbfe" },
+    A: { sonda: "#86efac", lisimetro: "#93c5fd" },
     B: { sonda: "#15803d", lisimetro: "#1d4ed8" },
   };
 
