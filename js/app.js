@@ -712,13 +712,14 @@
   }
 
   /* tipoSel: "ambos" | "sonda" | "lisimetro" */
-  function datosFiltrados(tipoSel) {
+  function datosFiltrados(tipoSel, zonaSel) {
     const { desde, hasta } = rangoFechas();
     const selParcelas = seleccionActual(); // null = todas las parcelas y zonas
     const t = tipoSel ?? "ambos";
     return lecturas.filter((l) => {
       if (l.explotacion !== activaId) return false;
       if (t !== "ambos" && tipoDe(l) !== t) return false;
+      if (zonaSel && zonaDe(l) !== zonaSel) return false;
       const f = new Date(l.fecha + "T12:00:00");
       if (f < desde || f > hasta) return false;
       if (selParcelas) {
@@ -739,14 +740,27 @@
   }
 
   const COLORES_TIPO = { sonda: "#22a55c", lisimetro: "#7c5cd6" };
+  const COLORES_CLAROS = { sonda: "#8ed6a5", lisimetro: "#b9a6ee" };
 
   function renderDashboard() {
     const tipoSel = $("#filter-tipo").value; // "ambos" | "sonda" | "lisimetro"
-    const series = tipoSel === "ambos" ? ["sonda", "lisimetro"] : [tipoSel];
+    const tipos = tipoSel === "ambos" ? ["sonda", "lisimetro"] : [tipoSel];
+
+    /* Zonas presentes en la selección actual del filtro de parcelas */
+    const selZonas = seleccionActual();
+    const zonas = selZonas
+      ? ZONAS.filter((z) => [...selZonas.values()].some((zs) => zs.has(z)))
+      : [...ZONAS];
+
+    /* Combinaciones tipo × zona que realmente tienen datos */
+    const combos = [];
+    tipos.forEach((t) => zonas.forEach((z) => {
+      if (datosFiltrados(t, z).length) combos.push({ t, z });
+    }));
 
     const etiquetasSet = new Set();
-    series.forEach((t) => {
-      agruparPorFecha(datosFiltrados(t)).forEach(([f]) => etiquetasSet.add(f));
+    combos.forEach((c) => {
+      agruparPorFecha(datosFiltrados(c.t, c.z)).forEach(([f]) => etiquetasSet.add(f));
     });
     const fechas = [...etiquetasSet].sort();
     const etiquetas = fechas.map(fmtFecha);
@@ -757,13 +771,20 @@
     };
     const sum = (arr, key) => arr.reduce((a, x) => a + (x[key] ?? 0), 0);
 
-    /* Serie por tipo, alineada a TODAS las fechas (huecos = null) */
+    /* Serie por tipo × zona, alineada a TODAS las fechas (huecos = null) */
+    const dosZonas = zonas.length > 1;
+    const etiquetaSerie = (c) =>
+      dosZonas ? `${NOMBRE_TIPO[c.t]} · Zona ${c.z}` : NOMBRE_TIPO[c.t];
+    const colorSerie = (c) =>
+      dosZonas && c.z === "B" ? COLORES_CLAROS[c.t] : COLORES_TIPO[c.t];
+
     const construir = (key, calc) =>
-      series.map((t) => {
-        const grupos = new Map(agruparPorFecha(datosFiltrados(t)));
+      combos.map((c) => {
+        const grupos = new Map(agruparPorFecha(datosFiltrados(c.t, c.z)));
         return {
-          label: NOMBRE_TIPO[t],
-          color: COLORES_TIPO[t],
+          label: etiquetaSerie(c),
+          color: colorSerie(c),
+          dash: dosZonas && c.z === "B", // zona B → línea discontinua
           data: fechas.map((f) => {
             const arr = grupos.get(f);
             return arr ? calc(arr, key) : null;
@@ -778,7 +799,8 @@
     makeChart("chart-ph", "line", etiquetas, construir("ph", avg),
       { min: 4, max: 9 });
     makeChart("chart-ce", "line", etiquetas, construir("ce", avg), {});
-    makeChart("chart-vol", "bar", etiquetas, construir("volumen", sum), {});
+    makeChart("chart-vol", "bar", etiquetas, construir("volumen", sum),
+      { stacked: true }); // barras apiladas: total + reparto por zona/tipo
   }
 
   function renderKPIs(datos, tipoSel) {
@@ -859,11 +881,14 @@
       }).join("");
   }
 
-  /* series: [{ label, color, data }] — una o dos (sonda / lisímetro) */
+  /* series: [{ label, color, data, dash }] — de 1 a 4 (tipo × zona) */
   function makeChart(id, chartType, labels, series, opt = {}) {
     if (charts[id]) charts[id].destroy();
     const ctx = document.getElementById(id);
-    const dosSeries = series.length > 1;
+    const varias = series.length > 1;
+    const apilar = !!opt.stacked;
+    /* Con 3-4 series el relleno empasta: solo línea limpia */
+    const relleno = chartType !== "bar" && series.length <= 2;
     charts[id] = new Chart(ctx, {
       type: chartType,
       data: {
@@ -872,12 +897,13 @@
           label: s.label,
           data: s.data,
           borderColor: s.color,
-          backgroundColor: chartType === "bar" ? s.color + "cc" : s.color + "2e",
-          borderWidth: 2.5,
-          fill: chartType !== "bar",
+          backgroundColor: chartType === "bar" ? s.color + "e6" : s.color + (relleno ? "2e" : "14"),
+          borderWidth: chartType === "bar" ? 0 : 2.5,
+          borderDash: s.dash ? [6, 4] : [],
+          fill: relleno,
           tension: 0.3,
           pointRadius: labels.length > 40 ? 0 : 3,
-          borderRadius: chartType === "bar" ? 6 : 0,
+          borderRadius: chartType === "bar" ? 4 : 0,
           spanGaps: true,
         })),
       },
@@ -887,7 +913,7 @@
         interaction: { mode: "index", intersect: false },
         plugins: {
           legend: {
-            display: dosSeries,
+            display: varias,
             position: "top",
             align: "end",
             labels: {
@@ -907,8 +933,16 @@
           },
         },
         scales: {
-          x: { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12, color: "#6d7f75" }, grid: { display: false } },
-          y: { min: opt.min, max: opt.max, ticks: { color: "#6d7f75" }, grid: { color: "#eef2ef" } },
+          x: {
+            stacked: apilar,
+            ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12, color: "#6d7f75" },
+            grid: { display: false },
+          },
+          y: {
+            stacked: apilar,
+            min: opt.min, max: opt.max,
+            ticks: { color: "#6d7f75" }, grid: { color: "#eef2ef" },
+          },
         },
       },
     });
