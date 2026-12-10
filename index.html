@@ -189,7 +189,21 @@
             <option value="sonda">Solo sonda</option>
             <option value="lisimetro">Solo lisímetro</option>
           </select>
-          <select id="filter-parcela" class="select-sm"></select>
+          <div class="multi-select" id="ms-parcela">
+            <button type="button" class="multi-btn" id="ms-parcela-btn" title="Seleccionar parcelas a consultar">
+              <i class="fa-solid fa-map-location-dot"></i>
+              <span id="ms-parcela-label">Todas las parcelas</span>
+              <i class="fa-solid fa-chevron-down multi-caret"></i>
+            </button>
+            <div class="multi-menu" id="ms-parcela-menu">
+              <div class="multi-actions">
+                <button type="button" data-act="todas">Todas</button>
+                <button type="button" data-act="ninguna">Ninguna</button>
+                <button type="button" data-act="invertir">Invertir</button>
+              </div>
+              <div class="multi-list" id="ms-parcela-list"></div>
+            </div>
+          </div>
         </div>
       </header>
 

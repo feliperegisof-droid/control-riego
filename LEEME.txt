@@ -30,6 +30,11 @@ de control y alertas. Cada lectura guarda su tipo, así que no se mezclan.
 En el Panel de control hay un filtro "Sonda + Lisímetro / Solo sonda /
 Solo lisímetro" para ver las dos curvas juntas en las mismas gráficas.
 
+Junto al filtro de tipo hay un desplegable de PARCELAS con casillas:
+permite consultar una sola parcela, varias o todas a la vez (con atajos
+"Todas", "Ninguna" e "Invertir"). Los KPIs, las alertas y las gráficas
+se recalculan al instante según las parcelas marcadas.
+
 CÓPIA A OTRO ORDENADOR
 ----------------------
 1. Copia toda la carpeta "control-riego" (p. ej. en un pen USB, por correo,

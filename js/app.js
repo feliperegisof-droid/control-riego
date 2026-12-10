@@ -242,6 +242,7 @@
   $("#select-explotacion").addEventListener("change", (e) => {
     activaId = e.target.value;
     localStorage.setItem(LS_ACTIVA, activaId);
+    parcelasSel = null; // reiniciar selección de parcelas
     refrescarTodo();
   });
 
@@ -417,8 +418,7 @@
       .map((p) => `<option value="${p.id}">${p.nombre}</option>`)
       .join("");
     $("#select-parcela").innerHTML = opts;
-    $("#filter-parcela").innerHTML =
-      `<option value="all">Todas las parcelas</option>` + opts;
+    renderFiltroParcelas();
     fillVariedadSelect();
   }
 
@@ -531,7 +531,87 @@
       renderDashboard();
     });
   });
-  $("#filter-parcela").addEventListener("change", renderDashboard);
+  /* =========================================================
+     FILTRO MULTI-PARCELA (panel de control)
+     parcelasSel: null = todas · Set(ids) = solo esas (vacío = ninguna)
+  ========================================================= */
+  let parcelasSel = null;
+
+  const idsActivas = () => parcelasActivas().map((p) => p.id);
+
+  function seleccionActual() {
+    if (parcelasSel === null) return null;
+    const validas = new Set(idsActivas());
+    const s = new Set([...parcelasSel].filter((id) => validas.has(id)));
+    // Si desaparecieron todas las seleccionadas (p. ej. cambio de explotación) → todas
+    if (parcelasSel.size > 0 && s.size === 0) { parcelasSel = null; return null; }
+    parcelasSel = s;
+    return s;
+  }
+
+  function renderFiltroParcelas() {
+    const list = $("#ms-parcela-list");
+    if (!list) return;
+    const sel = seleccionActual();
+    const activas = parcelasActivas();
+
+    list.innerHTML = activas.length
+      ? activas.map((p) => `
+          <label class="multi-item">
+            <input type="checkbox" value="${p.id}" ${!sel || sel.has(p.id) ? "checked" : ""}>
+            <span class="multi-name">${p.nombre}</span>
+            <span class="multi-sub">${p.area ? fmtNum(p.area) + " m²" : ""}</span>
+          </label>`).join("")
+      : `<div class="multi-empty">Sin parcelas configuradas</div>`;
+
+    const label = $("#ms-parcela-label");
+    if (!sel || sel.size === activas.length) label.textContent = "Todas las parcelas";
+    else if (sel.size === 0) label.textContent = "Sin parcelas";
+    else if (sel.size === 1) {
+      const p = activas.find((x) => x.id === [...sel][0]);
+      label.textContent = p?.nombre ?? "1 parcela";
+    } else label.textContent = `${sel.size} de ${activas.length} parcelas`;
+  }
+
+  /* Abrir / cerrar el desplegable */
+  $("#ms-parcela-btn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    $("#ms-parcela").classList.toggle("open");
+  });
+  document.addEventListener("click", (e) => {
+    const wrap = $("#ms-parcela");
+    if (wrap && !wrap.contains(e.target)) wrap.classList.remove("open");
+  });
+
+  /* Marcar / desmarcar una parcela */
+  $("#ms-parcela-list").addEventListener("change", (e) => {
+    const cb = e.target;
+    if (cb.type !== "checkbox") return;
+    const activas = idsActivas();
+    const sel = seleccionActual() ?? new Set(activas);
+    if (cb.checked) sel.add(cb.value); else sel.delete(cb.value);
+    parcelasSel = sel.size === activas.length ? null : sel;
+    renderFiltroParcelas();
+    renderDashboard();
+  });
+
+  /* Atajos Todas / Ninguna / Invertir */
+  $("#ms-parcela-menu").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-act]");
+    if (!btn) return;
+    e.stopPropagation();
+    const activas = idsActivas();
+    const actual = seleccionActual() ?? new Set(activas);
+    if (btn.dataset.act === "todas") parcelasSel = null;
+    if (btn.dataset.act === "ninguna") parcelasSel = new Set();
+    if (btn.dataset.act === "invertir") {
+      const inv = new Set(activas.filter((id) => !actual.has(id)));
+      parcelasSel = inv.size === activas.length ? null : inv;
+    }
+    renderFiltroParcelas();
+    renderDashboard();
+  });
+
   $("#filter-tipo").addEventListener("change", renderDashboard);
 
   function rangoFechas() {
@@ -564,14 +644,14 @@
   /* tipoSel: "ambos" | "sonda" | "lisimetro" */
   function datosFiltrados(tipoSel) {
     const { desde, hasta } = rangoFechas();
-    const parcelaSel = $("#filter-parcela").value;
+    const selParcelas = seleccionActual(); // null = todas
     const t = tipoSel ?? "ambos";
     return lecturas.filter((l) => {
       if (l.explotacion !== activaId) return false;
       if (t !== "ambos" && tipoDe(l) !== t) return false;
       const f = new Date(l.fecha + "T12:00:00");
       if (f < desde || f > hasta) return false;
-      if (parcelaSel !== "all" && l.parcela !== parcelaSel) return false;
+      if (selParcelas && !selParcelas.has(l.parcela)) return false;
       return true;
     });
   }
@@ -812,6 +892,7 @@
       btn.addEventListener("click", () => {
         activaId = btn.dataset.activar;
         localStorage.setItem(LS_ACTIVA, activaId);
+        parcelasSel = null;
         refrescarTodo();
       });
     });
@@ -822,6 +903,7 @@
         if (!confirm("¿Eliminar esta explotación y todas sus parcelas? (las lecturas se conservan)")) return;
         explotaciones = explotaciones.filter((e) => e.id !== id);
         if (activaId === id) activaId = explotaciones[0].id;
+        parcelasSel = null;
         localStorage.setItem(LS_ACTIVA, activaId);
         guardarExplotaciones();
         refrescarTodo();
