@@ -187,7 +187,7 @@
   let editandoId = null;
   const LS_TIPO = "riego.tipoLectura";
   let tipoLectura = localStorage.getItem(LS_TIPO) === "lisimetro" ? "lisimetro" : "sonda";
-  const NOMBRE_TIPO = { sonda: "Sonda", lisimetro: "Lisímetro" };
+  const NOMBRE_TIPO = { sonda: "Gotero", lisimetro: "Lisímetro" };
 
   /* =========================================================
      NAVEGACIÓN
@@ -807,7 +807,7 @@
 
   function renderKPIs(datos, tipoSel) {
     const cont = $("#kpis");
-    const etiquetaTipo = tipoSel === "ambos" ? "Sonda + Lisímetro" : NOMBRE_TIPO[tipoSel];
+    const etiquetaTipo = tipoSel === "ambos" ? "Gotero + Lisímetro" : NOMBRE_TIPO[tipoSel];
     if (!datos.length) {
       cont.innerHTML = `<div class="kpi"><div class="value">—</div><div class="label">Sin datos de ${etiquetaTipo.toLowerCase()} en este rango</div></div>`;
       return;
@@ -1260,7 +1260,8 @@
       .map((l) => {
         const exp = explotaciones.find((e) => e.id === l.explotacion);
         const p = getParcela(l.explotacion, l.parcela);
-        return [exp?.nombre ?? "", l.fecha, p?.nombre ?? l.parcela, tipoDe(l), l.zona, l.variedad, l.ph, l.ce, l.volumen, l.temp]
+        const tipoCSV = tipoDe(l) === "lisimetro" ? "lisimetro" : "gotero";
+        return [exp?.nombre ?? "", l.fecha, p?.nombre ?? l.parcela, tipoCSV, l.zona, l.variedad, l.ph, l.ce, l.volumen, l.temp]
           .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";");
       });
     const csv = "\uFEFF" + [header.join(";"), ...filas].join("\r\n");

@@ -21,13 +21,13 @@ El programa son solo 3 archivos dentro de esta carpeta:
 No necesita instalación ni servidor. Doble clic en "index.html" y se abre
 en el navegador.
 
-SONDA Y LISÍMETRO
------------------
-La barra superior tiene un interruptor "Sonda | Lisímetro". Al cambiarlo,
+GOTERO Y LISÍMETRO
+------------------
+La barra superior tiene un interruptor "Gotero | Lisímetro". Al cambiarlo,
 todo el programa pasa al otro modo: registro diario, nueva lectura, panel
 de control y alertas. Cada lectura guarda su tipo, así que no se mezclan.
 
-En el Panel de control hay un filtro "Sonda + Lisímetro / Solo sonda /
+En el Panel de control hay un filtro "Gotero + Lisímetro / Solo gotero /
 Solo lisímetro" para ver las dos curvas juntas en las mismas gráficas.
 
 Junto al filtro de tipo hay un desplegable de PARCELAS con casillas:
@@ -38,7 +38,7 @@ sus zonas (p. ej. PARC. 1 solo Zona A). Los KPIs, las alertas y las
 gráficas se recalculan al instante según lo seleccionado.
 
 Las gráficas separan cada combinación en su propia serie (hasta 4):
-"Sonda · Zona A", "Sonda · Zona B", "Lisímetro · Zona A" y
+"Gotero · Zona A", "Gotero · Zona B", "Lisímetro · Zona A" y
 "Lisímetro · Zona B". La zona B se dibuja con línea discontinua y tono
 más claro para distinguirla de un vistazo. El gráfico de Volumen usa
 barras apiladas: la altura total es el volumen del día y los colores
@@ -60,7 +60,7 @@ DATOS ENTRE DISPOSITIVOS (MÓVIL ↔ PC)
 -------------------------------------
 Móvil → Ordenador:  Exportar CSV en el móvil, Importar CSV en el ordenador.
 Ordenador → Móvil:  igual, al revés.
-El CSV lleva columna "tipo" (sonda / lisimetro) e incluye ambas lecturas.
+El CSV lleva columna "tipo" (gotero / lisimetro) e incluye ambas lecturas.
 El CSV acepta formato con ";" o ",", y fechas "aaaa-mm-dd" o "dd/mm/aaaa".
 
 REQUISITOS
@@ -71,6 +71,6 @@ REQUISITOS
 
 DATOS DE EJEMPLO
 ----------------
-La primera vez se generan lecturas ficticias de 60 días (tanto de sonda
+La primera vez se generan lecturas ficticias de 60 días (tanto de gotero
 como de lisímetro) para ver el panel funcionando. Antes de meter tus
 datos reales: Configuración → Borrar todos los datos.
