@@ -798,9 +798,26 @@
     renderKPIs(datos, tipoSel);
     renderAlertas(datos);
 
+    /* Umbrales como líneas rojas en las gráficas */
     makeChart("chart-ph", "line", etiquetas, construir("ph", avg),
-      { min: 4, max: 9 });
-    makeChart("chart-ce", "line", etiquetas, construir("ce", avg), {});
+      {
+        min: Math.min(4, umbrales.phMin - 0.5),
+        max: Math.max(9, umbrales.phMax + 0.5),
+        umbrales: [
+          { valor: umbrales.phMin, etiqueta: "Mín " + umbrales.phMin },
+          { valor: umbrales.phMax, etiqueta: "Máx " + umbrales.phMax },
+        ],
+      });
+    const seriesCe = construir("ce", avg);
+    /* Para que la línea de C.E. máxima siempre se vea, el eje llega hasta ella */
+    const maxDatosCe = seriesCe.flatMap((s) => s.data.filter((v) => v != null));
+    makeChart("chart-ce", "line", etiquetas, seriesCe,
+      {
+        umbrales: [{ valor: umbrales.ceMax, etiqueta: "Máx " + umbrales.ceMax }],
+        /* el eje llega hasta el umbral (por arriba y por abajo) para que la línea siempre se vea */
+        suggestedMax: Math.max(umbrales.ceMax * 1.1, ...maxDatosCe),
+        suggestedMin: Math.min(umbrales.ceMax * 0.9, ...maxDatosCe),
+      });
     makeChart("chart-vol", "bar", etiquetas, construir("volumen", sum),
       { stacked: true }); // barras apiladas: total + reparto por zona/tipo
   }
@@ -891,6 +908,47 @@
     const apilar = !!opt.stacked;
     /* Con 3-4 series el relleno empasta: solo línea limpia */
     const relleno = chartType !== "bar" && series.length <= 2;
+
+    /* Umbrales de alerta → línea roja discontinua de referencia */
+    const lineasUmbral = opt.umbrales || [];
+    const pluginUmbral = {
+      id: "umbralLinea",
+      afterDatasetsDraw(c) {
+        if (!lineasUmbral.length) return;
+        const y = c.scales.y;
+        const area = c.chartArea;
+        const g = c.ctx;
+        lineasUmbral.forEach((l) => {
+          const yy = y.getPixelForValue(l.valor);
+          if (!isFinite(yy) || yy < area.top - 0.5 || yy > area.bottom + 0.5) return;
+          g.save();
+          /* línea roja discontinua */
+          g.strokeStyle = "#ef4444";
+          g.lineWidth = 1.5;
+          g.setLineDash([7, 5]);
+          g.beginPath();
+          g.moveTo(area.left, yy);
+          g.lineTo(area.right, yy);
+          g.stroke();
+          g.setLineDash([]);
+          /* etiqueta (chip rojo) para saber qué umbral es */
+          g.font = "700 10.5px Inter, sans-serif";
+          const txt = String(l.etiqueta);
+          const w = g.measureText(txt).width + 12;
+          const rx = area.right - w - 3;
+          const ry = Math.max(area.top + 2, Math.min(yy - 17, area.bottom - 17));
+          g.fillStyle = "#dc2626";
+          if (g.roundRect) { g.beginPath(); g.roundRect(rx, ry, w, 15, 4); g.fill(); }
+          else g.fillRect(rx, ry, w, 15);
+          g.fillStyle = "#fff";
+          g.textBaseline = "middle";
+          g.textAlign = "left";
+          g.fillText(txt, rx + 6, ry + 7.8);
+          g.restore();
+        });
+      },
+    };
+
     charts[id] = new Chart(ctx, {
       type: chartType,
       data: {
@@ -912,6 +970,7 @@
           spanGaps: true,
         })),
       },
+      plugins: lineasUmbral.length ? [pluginUmbral] : [],
       options: {
         responsive: true,
         maintainAspectRatio: false,
@@ -954,6 +1013,7 @@
           y: {
             stacked: apilar,
             min: opt.min, max: opt.max,
+            suggestedMin: opt.suggestedMin, suggestedMax: opt.suggestedMax,
             ticks: { color: "#94a3b8" }, grid: { color: "rgba(148, 163, 184, 0.16)" },
           },
         },
@@ -1010,6 +1070,8 @@
         if (isNaN(v)) return;
         umbrales[key] = v;
         save(LS_UMBRALES, umbrales);
+        /* repintar líneas de umbral si el panel está visible */
+        if ($("#view-dashboard").classList.contains("active")) renderDashboard();
         e.target.style.borderColor = "var(--green-500)";
         setTimeout(() => { e.target.style.borderColor = ""; }, 1200);
       });

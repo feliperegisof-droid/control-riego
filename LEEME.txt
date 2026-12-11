@@ -50,6 +50,13 @@ arriba a la derecha del título): la abre a toda la pantalla para verla
 con detalle. Se sale con el mismo botón (icono de contraer) o con la
 tecla Esc.
 
+UMBRALES DE ALERTA EN LAS GRÁFICAS
+----------------------------------
+Las gráficas de pH y Conductividad pintan una línea roja discontinua con
+el umbral configurado (pH mínimo y máximo, C.E. máxima), con un cartel
+rojo que indica el valor. Si cambias los umbrales en Configuración, las
+líneas se repintan al instante.
+
 CÓPIA A OTRO ORDENADOR
 ----------------------
 1. Copia toda la carpeta "control-riego" (p. ej. en un pen USB, por correo,
