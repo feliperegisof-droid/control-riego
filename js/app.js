@@ -949,6 +949,27 @@
       },
     };
 
+    /* Línea amarilla vertical (crosshair) en el punto de la lectura bajo el cursor */
+    const pluginCruz = {
+      id: "cruzLectura",
+      afterDatasetsDraw(c) {
+        const activos = c.tooltip?.getActiveElements?.() || [];
+        if (!activos.length) return;
+        const x = activos[0].element.x;
+        const area = c.chartArea;
+        if (!isFinite(x) || x < area.left - 1 || x > area.right + 1) return;
+        const g = c.ctx;
+        g.save();
+        g.strokeStyle = "#facc15";   /* amarillo */
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(x, area.top);
+        g.lineTo(x, area.bottom);
+        g.stroke();
+        g.restore();
+      },
+    };
+
     charts[id] = new Chart(ctx, {
       type: chartType,
       data: {
@@ -970,7 +991,7 @@
           spanGaps: true,
         })),
       },
-      plugins: lineasUmbral.length ? [pluginUmbral] : [],
+      plugins: [...(lineasUmbral.length ? [pluginUmbral] : []), pluginCruz],
       options: {
         responsive: true,
         maintainAspectRatio: false,
