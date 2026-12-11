@@ -626,10 +626,41 @@
     }
   }
 
+  /* Mantener el desplegable dentro del área visible del main.
+     En ventanas de ~1020-1100px el menú crecía hacia la derecha y el
+     overflow-x del main lo recortaba → se desplaza a la izquierda. */
+  function ajustarMenuParcelas() {
+    const wrap = $("#ms-parcela");
+    const menu = $("#ms-parcela-menu");
+    const main = document.querySelector("main.main");
+    if (!wrap || !menu || !main) return;
+    menu.style.left = "";
+    if (!wrap.classList.contains("open")) return;
+    const cs = getComputedStyle(main);
+    const area = main.getBoundingClientRect();
+    const padIzq = parseFloat(cs.paddingLeft) || 0;
+    const padDer = parseFloat(cs.paddingRight) || 0;
+    const margen = 8;
+    const mr = menu.getBoundingClientRect();
+    /* Límite derecho: borde del contenido del main (sin padding) */
+    const limiteDer = area.right - padDer - margen;
+    if (mr.right <= limiteDer) return;
+    let nuevoLeft = -(mr.right - limiteDer);
+    /* No pasarse del borde izquierdo del contenido */
+    const limiteIzq = area.left + padIzq + margen - mr.left;
+    if (nuevoLeft < limiteIzq) nuevoLeft = limiteIzq;
+    menu.style.left = `${nuevoLeft}px`;
+  }
+
   /* Abrir / cerrar el desplegable */
   $("#ms-parcela-btn").addEventListener("click", (e) => {
     e.stopPropagation();
     $("#ms-parcela").classList.toggle("open");
+    ajustarMenuParcelas();
+  });
+  window.addEventListener("resize", () => {
+    const wrap = $("#ms-parcela");
+    if (wrap && wrap.classList.contains("open")) ajustarMenuParcelas();
   });
   document.addEventListener("click", (e) => {
     const wrap = $("#ms-parcela");
