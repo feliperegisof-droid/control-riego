@@ -1025,20 +1025,28 @@
      PANTALLA COMPLETA DE LAS GRÁFICAS
      .chart-full-btn en el título → alterna .chart-card.fullscreen
   ========================================================= */
-  let scrollBloqueo = 0;
+  let scrollBloqueo = 0, scrollBloqueoMain = 0;
+  const elMain = () => document.querySelector("main.main");
   function alternarPantallaCompleta(card) {
     /* Guardar el scroll ANTES de cambiar el layout (al sacar la tarjeta del flujo
        el navegador recorta la posición al máximo y se perdería) */
-    if (!card.classList.contains("fullscreen")) scrollBloqueo = window.scrollY;
+    if (!card.classList.contains("fullscreen")) {
+      scrollBloqueo = window.scrollY;
+      scrollBloqueoMain = elMain()?.scrollTop || 0;
+    }
     const activa = card.classList.toggle("fullscreen");
-    /* Bloquear scroll sin perder la posición (el scroll salta en PC y móvil) */
+    const main = elMain();
+    /* Bloquear scroll (página y main) sin perder la posición (PC y móvil) */
     if (activa) {
+      main?.classList.add("scroll-lock");
       document.body.style.top = `-${scrollBloqueo}px`;
       document.body.classList.add("chart-lock");
     } else {
+      main?.classList.remove("scroll-lock");
       document.body.classList.remove("chart-lock");
       document.body.style.top = "";
       window.scrollTo({ top: scrollBloqueo, left: 0, behavior: "instant" });
+      if (main) main.scrollTop = scrollBloqueoMain;
     }
     const btn = card.querySelector(".chart-full-btn");
     const icono = btn.querySelector("i");
