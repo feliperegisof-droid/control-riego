@@ -905,6 +905,9 @@
           fill: relleno,
           tension: 0.3,
           pointRadius: labels.length > 40 ? 0 : 3,
+          /* Puntos sólidos: en el tooltip se rellenan con su color (no transparentes) */
+          pointBackgroundColor: s.color,
+          pointBorderColor: s.color,
           borderRadius: chartType === "bar" ? 4 : 0,
           spanGaps: true,
         })),
