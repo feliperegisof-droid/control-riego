@@ -45,6 +45,11 @@ barras apiladas: la altura total es el volumen del día y los colores
 muestran cuánto aporta cada tipo y zona (pasa el ratón por encima para
 ver el desglose). Si filtras tipo o zona, las series se reducen solas.
 
+Cada gráfica tiene un botón de pantalla completa (icono de expandir,
+arriba a la derecha del título): la abre a toda la pantalla para verla
+con detalle. Se sale con el mismo botón (icono de contraer) o con la
+tecla Esc.
+
 CÓPIA A OTRO ORDENADOR
 ----------------------
 1. Copia toda la carpeta "control-riego" (p. ej. en un pen USB, por correo,

@@ -959,6 +959,36 @@
   }
 
   /* =========================================================
+     PANTALLA COMPLETA DE LAS GRÁFICAS
+     .chart-full-btn en el título → alterna .chart-card.fullscreen
+  ========================================================= */
+  function alternarPantallaCompleta(card) {
+    const activa = card.classList.toggle("fullscreen");
+    document.body.classList.toggle("chart-lock", activa);
+    const btn = card.querySelector(".chart-full-btn");
+    const icono = btn.querySelector("i");
+    icono.classList.toggle("fa-expand", !activa);
+    icono.classList.toggle("fa-compress", activa);
+    btn.title = activa ? "Salir de pantalla completa" : "Pantalla completa";
+    btn.setAttribute("aria-label", btn.title);
+    const id = card.querySelector("canvas")?.id;
+    // Reescalado tras el cambio de tamaño del contenedor
+    requestAnimationFrame(() => charts[id]?.resize());
+  }
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest(".chart-full-btn");
+    if (!btn) return;
+    alternarPantallaCompleta(btn.closest(".chart-card"));
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const activa = document.querySelector(".chart-card.fullscreen");
+    if (activa) alternarPantallaCompleta(activa);
+  });
+
+  /* =========================================================
      VISTA 4 — CONFIGURACIÓN (explotaciones + parcelas)
   ========================================================= */
   function renderConfig() {

@@ -356,7 +356,28 @@ select:focus, input:focus { outline: none; border-color: var(--green-500); box-s
 /* ===== Gráficas ===== */
 .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .chart-card.wide { grid-column: 1 / -1; }
-.chart-card canvas { max-height: 300px; }
+.chart-area { position: relative; height: 300px; }
+
+/* Botón de pantalla completa (dentro del título de cada gráfica) */
+.chart-full-btn {
+  margin-left: auto; width: 30px; height: 30px; flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .14);
+  color: #cbd5e1; border-radius: 8px; font-size: 13px; cursor: pointer;
+  transition: background .15s, color .15s, transform .15s;
+}
+.chart-full-btn:hover { background: rgba(255, 255, 255, .16); color: #fff; transform: translateY(-1px); }
+.chart-full-btn:focus-visible { outline: 2px solid #4ade80; outline-offset: 1px; }
+
+/* Gráfica a pantalla completa */
+.chart-card.fullscreen {
+  position: fixed; inset: 0; z-index: 3000; margin: 0;
+  border-radius: 0; border: 0; padding: 16px 22px 22px;
+  display: flex; flex-direction: column; overflow: hidden; box-shadow: none;
+}
+.chart-card.fullscreen .chart-area { flex: 1 1 auto; height: auto; min-height: 0; }
+.chart-card.fullscreen .chart-full-btn { background: rgba(255, 255, 255, .14); }
+body.chart-lock { overflow: hidden; }
 
 /* Panel oscuro de gráficas: los tonos claros (verde/azul) resaltan sobre fondo oscuro */
 .chart-card {
