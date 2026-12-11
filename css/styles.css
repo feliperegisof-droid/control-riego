@@ -358,6 +358,15 @@ select:focus, input:focus { outline: none; border-color: var(--green-500); box-s
 .chart-card.wide { grid-column: 1 / -1; }
 .chart-card canvas { max-height: 300px; }
 
+/* Panel oscuro de gráficas: los tonos claros (verde/azul) resaltan sobre fondo oscuro */
+.chart-card {
+  background: linear-gradient(180deg, #111827 0%, #0b1220 100%);
+  border-color: #1f2937;
+  box-shadow: 0 14px 30px rgba(2, 6, 23, .35);
+}
+.chart-card .card-title { color: #e2e8f0; }
+.chart-card .card-title i { color: #4ade80; }
+
 /* ===== Formularios ===== */
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 16px; }
 .form-row.params { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }

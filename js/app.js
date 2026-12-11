@@ -742,7 +742,7 @@
   /* Color por TIPO: sonda = verde, lisímetro = azul · tono claro = A, oscuro = B */
   const COLORES_ZONA = {
     A: { sonda: "#86efac", lisimetro: "#93c5fd" },
-    B: { sonda: "#15803d", lisimetro: "#1d4ed8" },
+    B: { sonda: "#16a34a", lisimetro: "#3b82f6" },
   };
 
   function renderDashboard() {
@@ -920,10 +920,18 @@
             align: "end",
             labels: {
               usePointStyle: true, boxWidth: 8,
-              color: "#6d7f75", font: { family: "Inter", size: 12, weight: "600" },
+              color: "#cbd5e1", font: { family: "Inter", size: 12, weight: "600" },
             },
           },
           tooltip: {
+            backgroundColor: "#1f2937",
+            titleColor: "#f1f5f9",
+            bodyColor: "#cbd5e1",
+            borderColor: "#334155",
+            borderWidth: 1,
+            padding: 10,
+            cornerRadius: 8,
+            usePointStyle: true,
             callbacks: {
               afterBody: (items) => {
                 const i = items[0]?.dataIndex;
@@ -937,13 +945,13 @@
         scales: {
           x: {
             stacked: apilar,
-            ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12, color: "#6d7f75" },
+            ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12, color: "#94a3b8" },
             grid: { display: false },
           },
           y: {
             stacked: apilar,
             min: opt.min, max: opt.max,
-            ticks: { color: "#6d7f75" }, grid: { color: "#eef2ef" },
+            ticks: { color: "#94a3b8" }, grid: { color: "rgba(148, 163, 184, 0.16)" },
           },
         },
       },
