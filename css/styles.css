@@ -356,7 +356,9 @@ select:focus, input:focus { outline: none; border-color: var(--green-500); box-s
 /* ===== Gráficas ===== */
 .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .chart-card.wide { grid-column: 1 / -1; }
-.chart-area { position: relative; height: 300px; }
+/* min-width:0 → el canvas ancho de pantalla completa no puede inflar la rejilla */
+.chart-card { min-width: 0; }
+.chart-area { position: relative; height: 300px; overflow: hidden; }
 
 /* Botón de pantalla completa (dentro del título de cada gráfica) */
 .chart-full-btn {
@@ -377,7 +379,8 @@ select:focus, input:focus { outline: none; border-color: var(--green-500); box-s
 }
 .chart-card.fullscreen .chart-area { flex: 1 1 auto; height: auto; min-height: 0; }
 .chart-card.fullscreen .chart-full-btn { background: rgba(255, 255, 255, .14); }
-body.chart-lock { overflow: hidden; }
+/* Bloqueo de scroll: position fixed (fiable en móvil) + se restaura la posición al salir */
+body.chart-lock { overflow: hidden; position: fixed; width: 100%; }
 
 /* Panel oscuro de gráficas: los tonos claros (verde/azul) resaltan sobre fondo oscuro */
 .chart-card {

@@ -1025,18 +1025,34 @@
      PANTALLA COMPLETA DE LAS GRÁFICAS
      .chart-full-btn en el título → alterna .chart-card.fullscreen
   ========================================================= */
+  let scrollBloqueo = 0;
   function alternarPantallaCompleta(card) {
+    /* Guardar el scroll ANTES de cambiar el layout (al sacar la tarjeta del flujo
+       el navegador recorta la posición al máximo y se perdería) */
+    if (!card.classList.contains("fullscreen")) scrollBloqueo = window.scrollY;
     const activa = card.classList.toggle("fullscreen");
-    document.body.classList.toggle("chart-lock", activa);
+    /* Bloquear scroll sin perder la posición (el scroll salta en PC y móvil) */
+    if (activa) {
+      document.body.style.top = `-${scrollBloqueo}px`;
+      document.body.classList.add("chart-lock");
+    } else {
+      document.body.classList.remove("chart-lock");
+      document.body.style.top = "";
+      window.scrollTo({ top: scrollBloqueo, left: 0, behavior: "instant" });
+    }
     const btn = card.querySelector(".chart-full-btn");
     const icono = btn.querySelector("i");
     icono.classList.toggle("fa-expand", !activa);
     icono.classList.toggle("fa-compress", activa);
     btn.title = activa ? "Salir de pantalla completa" : "Pantalla completa";
     btn.setAttribute("aria-label", btn.title);
-    const id = card.querySelector("canvas")?.id;
-    // Reescalado tras el cambio de tamaño del contenedor
-    requestAnimationFrame(() => charts[id]?.resize());
+    // Reescalado: al salir, TODAS las gráficas vuelven a su tamaño normal
+    // (resize + update síncrono → repintado completo, sin carreras de animación)
+    requestAnimationFrame(() => {
+      Object.values(charts).forEach((c) => {
+        if (c && c.canvas) { c.resize(); c.update("none"); }
+      });
+    });
   }
 
   document.addEventListener("click", (e) => {
