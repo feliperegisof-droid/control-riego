@@ -292,6 +292,8 @@ select:focus, input:focus { outline: none; border-color: var(--green-500); box-s
 
 /* ===== Tabla rejilla (plantilla) ===== */
 .table-card { overflow-x: auto; padding: 0; border-radius: var(--radius); }
+/* tarjeta con tabla ancha: scroll horizontal propio (no recorta en móvil) */
+.table-scroll { overflow-x: auto; }
 .grid-table { width: 100%; border-collapse: collapse; min-width: 760px; }
 .grid-table th, .grid-table td { border: 1px solid var(--border); padding: 0; text-align: center; }
 .grid-table thead th {
