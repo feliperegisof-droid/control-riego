@@ -453,10 +453,13 @@ body.chart-lock { overflow: hidden; position: fixed; width: 100%; }
 @media (max-width: 900px) {
   body { flex-direction: column; }
   .sidebar { width: 100%; height: auto; position: static; flex-direction: row; align-items: center; padding: 10px; flex-wrap: wrap; }
-  .brand { padding: 0 10px; }
+  .brand { padding: 0 10px; width: 100%; }   /* en su propia línea: nav pasa debajo */
   nav { flex-direction: row; flex-wrap: wrap; }
   .nav-btn { padding: 10px 12px; font-size: 13px; }
-  .sidebar-footer { border: 0; padding: 0; }
-  .main { padding: 18px 14px; }
+  .sidebar-footer { border: 0; padding: 0; flex-direction: row; flex-wrap: wrap; }
+  /* En body columna, margin:auto impide el stretch y main se dimensiona por su
+     contenido (~800px de la tabla del registro) -> desbordamiento horizontal y
+     la página entera se ve escalada/descuadrada en móvil. */
+  .main { padding: 18px 14px; margin: 0; max-width: none; }
   .charts { grid-template-columns: 1fr; }
 }
