@@ -1444,10 +1444,17 @@
           .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";");
       });
     const csv = "\uFEFF" + [header.join(";"), ...filas].join("\r\n");
+    const nombre = `lecturas-riego-${hoyISO()}.csv`;
+    // APK Android: guardar vía puente nativo (WebView no gestiona descargas blob)
+    if (window.RiegoApp && typeof RiegoApp.guardarArchivo === "function") {
+      const ok = RiegoApp.guardarArchivo(nombre, csv);
+      alert(ok ? "Archivo guardado en Descargas: " + nombre : "No se pudo guardar el archivo");
+      return;
+    }
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `lecturas-riego-${hoyISO()}.csv`;
+    a.download = nombre;
     a.click();
     URL.revokeObjectURL(a.href);
   });
